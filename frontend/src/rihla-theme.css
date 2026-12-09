@@ -195,6 +195,52 @@ select:focus-visible {
   content: none;
 }
 
+.sidebar nav button,
+.sidebar .nav-overview,
+.sidebar .sidebar-compact-action,
+.sidebar-footer button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.sidebar .sidebar-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--brand);
+}
+
+.sidebar .sidebar-flight-icon {
+  width: 20px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.sidebar .sidebar-compact-action {
+  min-height: 36px;
+  padding: 8px 12px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+.sidebar .sidebar-compact-action .sidebar-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sidebar .other-label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 9px;
+}
+
+.sidebar .other-label .sidebar-icon {
+  width: 15px;
+  height: 15px;
+}
+
 main {
   min-width: 0;
   background: #fff;
@@ -482,6 +528,54 @@ h2 {
   white-space: nowrap;
 }
 
+.registration-heading {
+  gap: 16px;
+}
+
+.registration-search {
+  display: flex;
+  width: min(340px, 100%);
+  min-width: 180px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.registration-search:focus-within {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px #a5570414;
+}
+
+.registration-search svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.registration-search input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+
+.registration-search input::placeholder {
+  color: var(--muted);
+}
+
 .table-wrap {
   max-width: 100%;
   overflow-x: auto;
@@ -553,6 +647,131 @@ h2 {
 
 .table-wrap tbody tr:hover {
   background: #fcfaf8;
+}
+
+.registration-table .registration-row > td {
+  vertical-align: middle;
+}
+
+.customer-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.customer-toggle:hover,
+.customer-toggle:focus-visible {
+  color: var(--brand);
+}
+
+.expand-indicator {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid var(--brand-line);
+  border-radius: 50%;
+  color: var(--brand);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.registration-row.expanded {
+  background: var(--brand-soft);
+}
+
+.registration-details-row > td {
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+.registration-details-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 240ms ease, opacity 180ms ease;
+}
+
+.registration-details-expand.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.registration-details-grid {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  overflow: hidden;
+  padding: 0 16px;
+  background: #fcfaf8;
+  transition: padding 240ms ease;
+}
+
+.registration-details-expand.is-open .registration-details-grid {
+  padding: 16px;
+}
+
+.registration-detail {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+.registration-detail > span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.registration-detail > strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.registration-detail .action {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.passport-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.detail-paid {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.detail-paid .paid-checkbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  transform: none;
 }
 
 .action,
@@ -787,6 +1006,51 @@ h2 {
   stroke-width: 1.7;
 }
 
+.flight-categories {
+  display: grid;
+  gap: 24px;
+}
+
+.flight-category {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.flight-category-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.flight-category-heading h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.flight-category-heading > span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.flight-group-heading {
+  padding: 12px 18px 0;
+}
+
+.flight-type-badge {
+  display: inline-flex;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: var(--brand-hover);
+  background: var(--brand-soft);
+  font-size: 10px;
+  font-weight: 700;
+}
+
 .flight-groups {
   display: grid;
   gap: 14px;
@@ -904,6 +1168,27 @@ h2 {
 }
 
 @media (max-width: 1100px) {
+  .registration-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .registration-heading > div:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .registration-heading .registration-search {
+    grid-column: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .registration-heading .add-registration {
+    grid-column: 2;
+  }
+
   .table-wrap {
     overflow: visible;
     background: transparent;
@@ -972,6 +1257,37 @@ h2 {
 
   .table-wrap td.empty::before {
     content: none;
+  }
+
+  .registration-table tbody {
+    gap: 0;
+  }
+
+  .registration-table tbody tr.registration-row {
+    margin-bottom: 10px;
+  }
+
+  .table-wrap tbody tr.registration-details-row {
+    overflow: visible;
+    border: 0;
+    margin-top: -10px;
+    margin-bottom: 10px;
+    background: transparent;
+  }
+
+  .table-wrap tr.registration-details-row > td {
+    display: block;
+    padding: 0 !important;
+    border: 0;
+  }
+
+  .registration-details-grid {
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    padding: 0 10px;
+  }
+
+  .registration-details-expand.is-open .registration-details-grid {
+    padding: 10px;
   }
 }
 

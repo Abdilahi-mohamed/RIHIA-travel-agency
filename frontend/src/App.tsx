@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 import './landing.css'
@@ -10,7 +10,7 @@ type RegistrationType = 'cumrah' | 'hajj' | 'visitors'
 type View = 'overview' | RegistrationType | 'flights' | 'recycle' | 'users' | `new-${RegistrationType}` | 'new-user'
 type PassportScan = { filename: string; originalName: string; mimetype: string }
 type Registration = { _id: string; fullName: string; phone: string; passportNumber: string; date: string; goDate: string; backDate: string; hotel?: string; places?: string; reference: string; moneyAmount: number; paid: boolean; passportScan?: PassportScan; createdAt?: string }
-type FlightGroup = { goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'fullName' | 'phone' | 'passportNumber' | 'reference' | 'passportScan'> & { type: RegistrationType })[] }
+type FlightGroup = { type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'fullName' | 'phone' | 'passportNumber' | 'reference' | 'passportScan'> & { type: RegistrationType })[] }
 type DeletedRecord = { _id: string; originalId: string; recordType: RegistrationType | 'user'; record: Registration & Partial<AuthUser>; deletedAt: string; deletedBy?: { fullName?: string; username?: string } }
 type AuthUser = { id: string; fullName: string; email?: string; username: string; branch: 'hargeisa' | 'jidda'; profileImage: boolean; logoImage?: boolean; createdAt?: string }
 type Stats = { byType: { type: RegistrationType; count: number; money: number; paid: number }[]; total: number; totalMoney: number; totalPaid: number; totalUnpaid: number }
@@ -101,10 +101,65 @@ function App() {
     link.click()
     URL.revokeObjectURL(url)
   }
+  const viewPassport = async (type: RegistrationType, id: string) => {
+    const preview = window.open('about:blank', '_blank')
+    if (!preview) { setNotice('Allow pop-ups to view the passport scan.'); return }
+    preview.opener = null
+    try {
+      const response = await fetch(`${API}/${type}/${id}/passport-scan?view=true`, { headers: headers() })
+      if (!response.ok) throw new Error('Could not open the passport scan.')
+      const url = URL.createObjectURL(await response.blob())
+      preview.location.href = url
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (error) {
+      preview.close()
+      setNotice(error instanceof Error ? error.message : 'Could not open the passport scan.')
+    }
+  }
   const login = async (username: string, password: string) => { const response = await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }); const data = await response.json(); if (!response.ok) throw new Error(data.message); localStorage.setItem('cabiir-token', data.token); localStorage.setItem('cabiir-user', JSON.stringify(data.user)); setAuthUser(data.user); setView('overview') }
   if (!authUser) return authScreen === 'welcome' ? <Welcome onLogin={() => setAuthScreen('login')} /> : <Login onLogin={login} onBack={() => setAuthScreen('welcome')} />
   const navItems = ['cumrah', 'hajj', 'visitors'] as RegistrationType[]
-  return <div className={`app ${dashboard}`}><aside className={mobileNav ? 'sidebar open' : 'sidebar'}><div className="brand"><img className="brand-image" src={logo || '/rihla-logo.png'} alt="RIHLA Travel Agency" /><button className="close-nav" onClick={() => setMobileNav(false)}>×</button></div><div className="manager"><img src={profile || `https://ui-avatars.com/api/?name=${encodeURIComponent(authUser.fullName)}&background=a55704&color=fff`} alt={authUser.fullName} /><div><small>Signed in as</small><strong>{authUser.fullName}</strong></div>{dashboard === 'hargeisa' && <label className="upload">Edit<input type="file" accept="image/*" onChange={event => uploadProfile(event.target.files?.[0])} /></label>}</div><button className={view === 'overview' ? 'nav-overview active' : 'nav-overview'} onClick={() => { setView('overview'); setMobileNav(false) }}>⌂ Overview</button>{dashboard === 'hargeisa' && <><div className="nav-label other-label">Others</div><button className="side-create" onClick={() => { setView('users'); setMobileNav(false) }}><span>＋</span>Create Users</button></>}<button className={view === 'recycle' ? 'side-create active' : 'side-create'} onClick={() => { setView('recycle'); setMobileNav(false) }}><span>▣</span>Recycle Bin</button><div className="nav-label workspace-label">Workspace</div><nav>{navItems.map(item => <button key={item} className={view === item ? 'active' : ''} onClick={() => { setView(item); setMobileNav(false) }}><span>{item === 'cumrah' ? '◈' : item === 'hajj' ? '✦' : '◌'}</span>{labels[item]} Registrations</button>)}<button className={view === 'flights' ? 'active' : ''} onClick={() => { setView('flights'); setMobileNav(false) }}><span>✈</span>Flights</button></nav><div className="sidebar-footer"><button onClick={logout}><span>↪</span> Log out</button><small>© 2026 RIHLA Travel Agency</small></div></aside><main><header><button className="mobile-toggle" onClick={() => setMobileNav(true)}>☰</button><div><div className="crumb">Workspace / {dashboard}</div><h1>{view === 'overview' ? `${authUser.fullName}, welcome back` : view === 'flights' ? 'Flights' : view === 'recycle' ? 'Recycle Bin' : view === 'users' ? 'Created users' : view === 'new-user' ? 'Create user' : view.startsWith('new-') ? `${editing ? 'Edit' : 'Register'} ${labels[view.replace('new-', '') as RegistrationType]}` : `${labels[view as RegistrationType]} Registrations`}</h1></div><div className="header-actions"><span className="date">{new Date().toLocaleDateString()}</span></div></header>{notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}{view === 'overview' ? <Overview stats={stats} dashboard={dashboard} /> : view === 'flights' ? <FlightsSection groups={flightGroups} downloadPassport={downloadPassport} /> : view === 'recycle' ? <RecycleBin records={deletedRecords} restore={restore} permanentlyDelete={permanentlyDelete} /> : view === 'users' ? <UsersTable users={users} deleteUser={deleteUser} /> : view === 'new-user' ? <UserForm form={userForm} setForm={setUserForm} submit={submitUser} /> : view.startsWith('new-') ? <RegistrationForm type={view.replace('new-', '') as RegistrationType} form={form} setForm={setForm} submit={submit} editing={editing} passportFile={passportFile} setPassportFile={setPassportFile} downloadPassport={downloadPassport} onCancel={() => { setEditing(null); setPassportFile(null); setView(editing ? (view.replace('new-', '') as RegistrationType) : 'overview') }} /> : <RegistrationTable type={view as RegistrationType} records={records} openForm={openForm} remove={remove} updatePaid={updatePaid} dashboard={dashboard} downloadPassport={downloadPassport} />}</main></div>
+  return <div className={`app ${dashboard}`}>
+    <aside className={mobileNav ? 'sidebar open' : 'sidebar'}>
+      <div className="brand"><img className="brand-image" src={logo || '/rihla-logo.png'} alt="RIHLA Travel Agency" /><button className="close-nav" onClick={() => setMobileNav(false)}>×</button></div>
+      <div className="manager"><img src={profile || `https://ui-avatars.com/api/?name=${encodeURIComponent(authUser.fullName)}&background=a55704&color=fff`} alt={authUser.fullName} /><div><small>Signed in as</small><strong>{authUser.fullName}</strong></div>{dashboard === 'hargeisa' && <label className="upload">Edit<input type="file" accept="image/*" onChange={event => uploadProfile(event.target.files?.[0])} /></label>}</div>
+      <button className={view === 'overview' ? 'nav-overview active' : 'nav-overview'} onClick={() => { setView('overview'); setMobileNav(false) }}><SidebarIcon name="overview" />Overview</button>
+      <div className="nav-label workspace-label">Workspace</div>
+      <nav aria-label="Workspace">
+        {navItems.map(item => <button key={item} className={view === item ? 'active' : ''} onClick={() => { setView(item); setMobileNav(false) }}><SidebarIcon name={item} />{labels[item]} Registrations</button>)}
+        <button className={view === 'flights' ? 'active' : ''} onClick={() => { setView('flights'); setMobileNav(false) }}><span className="sidebar-icon sidebar-flight-icon" aria-hidden="true">✈</span>Flights</button>
+      </nav>
+      {dashboard === 'hargeisa' && <><div className="nav-label other-label"><SidebarIcon name="others" />Others</div><button className={view === 'users' ? 'side-create sidebar-compact-action active' : 'side-create sidebar-compact-action'} onClick={() => { setView('users'); setMobileNav(false) }}><SidebarIcon name="users" />Create Users</button></>}
+      <button className={view === 'recycle' ? 'side-create sidebar-compact-action active' : 'side-create sidebar-compact-action'} onClick={() => { setView('recycle'); setMobileNav(false) }}><SidebarIcon name="recycle" />Recycle Bin</button>
+      <div className="sidebar-footer"><button onClick={logout}><SidebarIcon name="logout" />Log out</button><small>© 2026 RIHLA Travel Agency</small></div>
+    </aside>
+    <main>
+      <header><button className="mobile-toggle" onClick={() => setMobileNav(true)}>☰</button><div><div className="crumb">Workspace / {dashboard}</div><h1>{view === 'overview' ? `${authUser.fullName}, welcome back` : view === 'flights' ? 'Flights' : view === 'recycle' ? 'Recycle Bin' : view === 'users' ? 'Created users' : view === 'new-user' ? 'Create user' : view.startsWith('new-') ? `${editing ? 'Edit' : 'Register'} ${labels[view.replace('new-', '') as RegistrationType]}` : `${labels[view as RegistrationType]} Registrations`}</h1></div><div className="header-actions"><span className="date">{new Date().toLocaleDateString()}</span></div></header>
+      {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
+      {view === 'overview' ? <Overview stats={stats} dashboard={dashboard} />
+        : view === 'flights' ? <FlightsSection groups={flightGroups} downloadPassport={downloadPassport} />
+          : view === 'recycle' ? <RecycleBin records={deletedRecords} restore={restore} permanentlyDelete={permanentlyDelete} />
+            : view === 'users' ? <UsersTable users={users} deleteUser={deleteUser} />
+              : view === 'new-user' ? <UserForm form={userForm} setForm={setUserForm} submit={submitUser} />
+                : view.startsWith('new-') ? <RegistrationForm type={view.replace('new-', '') as RegistrationType} form={form} setForm={setForm} submit={submit} editing={editing} passportFile={passportFile} setPassportFile={setPassportFile} downloadPassport={downloadPassport} onCancel={() => { setEditing(null); setPassportFile(null); setView(editing ? (view.replace('new-', '') as RegistrationType) : 'overview') }} />
+                  : <RegistrationTable key={view} type={view as RegistrationType} records={records} openForm={openForm} remove={remove} updatePaid={updatePaid} dashboard={dashboard} downloadPassport={downloadPassport} viewPassport={viewPassport} />}
+    </main>
+  </div>
+}
+
+type SidebarIconName = 'overview' | RegistrationType | 'users' | 'recycle' | 'logout' | 'others'
+function SidebarIcon({ name }: { name: SidebarIconName }) {
+  const paths: Record<SidebarIconName, string[]> = {
+    overview: ['M3 10.5 12 3l9 7.5', 'M5.5 9.5V21h13V9.5', 'M9.5 21v-7h5v7'],
+    cumrah: ['M4 7.5 12 4l8 3.5v13H4z', 'M4 7.5 12 11l8-3.5', 'M12 11v9.5', 'M8 9.2v1.6'],
+    hajj: ['m12 3 2.4 5.3L20 6l-2.2 5.4L22 14l-5.7 1.7L17 22l-5-3.5L7 22l.7-6.3L2 14l4.2-2.6L4 6l5.6 2.3z'],
+    visitors: ['M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2', 'M9.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8', 'M17 11a4 4 0 0 0 0-8', 'M21 21v-2a4 4 0 0 0-3-3.9'],
+    users: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8', 'M20 8v6', 'M17 11h6'],
+    recycle: ['M7 7h10l-2.5-2.5', 'M17 7l2 3.5', 'M19 14l-5 8-2.5-3', 'M12 19H6l-2-3.5', 'M5 13l3-5'],
+    logout: ['M10 4H5v16h5', 'M14 8l4 4-4 4', 'M8 12h10'],
+    others: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01']
+  }
+  return <svg className="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name].map((path, index) => <path key={index} d={path} />)}</svg>
 }
 
 function Welcome({ onLogin }: { onLogin: () => void }) {
@@ -122,11 +177,73 @@ function UserForm({ form, setForm, submit }: { form: UserFormData; setForm: (for
   const field = (name: keyof UserFormData, label: string, type = 'text') => <label><span>{label}</span><input required type={type} minLength={name === 'username' ? 3 : name === 'password' || name === 'confirmPassword' ? 6 : undefined} value={form[name]} onChange={event => setForm({ ...form, [name]: event.target.value })} /></label>
   return <section className="content form-page"><form onSubmit={submit}><div className="form-heading"><div><span className="eyebrow">Hargeisa access</span><h2>Create a user</h2><p>Only Hargeisa managers can create Hargeisa or Jidda accounts.</p></div><span className="form-badge">Hargeisa admin</span></div><div className="form-grid">{field('email', 'Email', 'email')}{field('username', 'Username')}{field('password', 'Password', 'password')}{field('confirmPassword', 'Confirm password', 'password')}<label><span>Dashboard branch</span><select required value={form.branch} onChange={event => setForm({ ...form, branch: event.target.value === 'jidda' ? 'jidda' : 'hargeisa' })}><option value="hargeisa">Hargeisa</option><option value="jidda">Jidda</option></select></label></div><div className="form-actions"><button className="primary" type="submit">Create user <span>→</span></button></div></form></section>
 }
-function RegistrationTable({ type, records, openForm, remove, updatePaid, dashboard, downloadPassport }: { type: RegistrationType; records: Registration[]; openForm: (type: RegistrationType, record?: Registration) => void; remove: (type: RegistrationType, id: string) => void; updatePaid: (type: RegistrationType, id: string, paid: boolean) => void; dashboard: string; downloadPassport: (type: RegistrationType, id: string, name: string) => void }) { const formatDate = (date: string) => date ? new Date(`${date}T00:00:00`).toLocaleDateString() : '—'; return <section className="content"><div className="table-heading"><div><span className="eyebrow">Shared records</span><h2>{labels[type]} registrations</h2><p>Records are visible to both branches.</p></div>{dashboard === 'hargeisa' && <button className="primary" onClick={() => openForm(type)}>＋ Add {labels[type]}</button>}</div><div className="table-wrap"><table className="registration-table"><thead><tr><th>Customer</th><th>Passport Number</th><th>Passport Scan</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Reference</th><th>Money amount</th><th>Paid</th><th>Actions</th></tr></thead><tbody>{records.length ? records.map(record => <tr key={record._id}><td data-label="Customer"><strong>{record.fullName}</strong></td><td data-label="Passport Number">{record.passportNumber}</td><td data-label="Passport Scan">{record.passportScan && <button className="action" onClick={() => downloadPassport(type, record._id, record.passportScan!.originalName)}>Download</button>}</td><td data-label="Go Date">{formatDate(record.goDate)}</td><td data-label="Back Date">{formatDate(record.backDate)}</td><td data-label="Phone">{record.phone}</td><td data-label="Reference">{record.reference || '—'}</td><td data-label="Money amount">${(record.moneyAmount || 0).toLocaleString()}</td><td data-label="Paid"><input className="paid-checkbox" type="checkbox" checked={Boolean(record.paid)} onChange={event => updatePaid(type, record._id, event.target.checked)} aria-label={`Paid for ${record.fullName}`} /></td><td data-label="Actions"><button className="action" onClick={() => openForm(type, record)}>Edit</button><button className="action danger" onClick={() => remove(type, record._id)}>Delete</button></td></tr>) : <tr><td colSpan={10} className="empty">No registrations yet.</td></tr>}</tbody></table></div></section> }
+function RegistrationTable({ type, records, openForm, remove, updatePaid, dashboard, downloadPassport, viewPassport }: { type: RegistrationType; records: Registration[]; openForm: (type: RegistrationType, record?: Registration) => void; remove: (type: RegistrationType, id: string) => void; updatePaid: (type: RegistrationType, id: string, paid: boolean) => void; dashboard: string; downloadPassport: (type: RegistrationType, id: string, name: string) => void; viewPassport: (type: RegistrationType, id: string) => Promise<void> }) {
+  const [search, setSearch] = useState('')
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const formatDate = (date: string) => date ? new Date(`${date}T00:00:00`).toLocaleDateString() : '—'
+  const normalizedSearch = search.trim().toLowerCase()
+  const filteredRecords = records.filter(record =>
+    !normalizedSearch || [record.fullName, record.phone, record.passportNumber]
+      .some(value => value.toLowerCase().includes(normalizedSearch))
+  )
+
+  return (
+    <section className="content">
+      <div className="table-heading registration-heading">
+        <div>
+          <span className="eyebrow">Shared records</span>
+          <h2>{labels[type]} registrations</h2>
+          <p>Records are visible to both branches.</p>
+        </div>
+        <label className="registration-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></svg>
+          <input type="search" aria-label={`Search ${labels[type]} registrations`} placeholder="Search name, phone, or passport" value={search} onChange={event => setSearch(event.target.value)} />
+        </label>
+        {dashboard === 'hargeisa' && <button className="primary add-registration" onClick={() => openForm(type)}>＋ Add {labels[type]}</button>}
+      </div>
+      <div className="table-wrap">
+        <table className="registration-table">
+          <thead><tr><th>Customer</th><th>Passport Number</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Actions</th></tr></thead>
+          <tbody>
+            {filteredRecords.length ? filteredRecords.map(record => {
+              const expanded = expandedId === record._id
+              return <Fragment key={record._id}>
+                <tr className={expanded ? 'registration-row expanded' : 'registration-row'}>
+                  <td data-label="Customer"><button className="customer-toggle" aria-expanded={expanded} onClick={() => setExpandedId(expanded ? null : record._id)}><span>{record.fullName}</span><span className="expand-indicator" aria-hidden="true">{expanded ? '−' : '+'}</span></button></td>
+                  <td data-label="Passport Number">{record.passportNumber}</td>
+                  <td data-label="Go Date">{formatDate(record.goDate)}</td>
+                  <td data-label="Back Date">{formatDate(record.backDate)}</td>
+                  <td data-label="Phone">{record.phone}</td>
+                  <td data-label="Actions"><button className="action" onClick={() => openForm(type, record)}>Edit</button><button className="action danger" onClick={() => remove(type, record._id)}>Delete</button></td>
+                </tr>
+                <tr className="registration-details-row">
+                  <td colSpan={6}>
+                    <div className={expanded ? 'registration-details-expand is-open' : 'registration-details-expand'} aria-hidden={!expanded} inert={!expanded}>
+                      <div className="registration-details-grid">
+                        <div className="registration-detail"><span>Reference</span><strong>{record.reference || '—'}</strong></div>
+                        <div className="registration-detail"><span>Money amount</span><strong>${(record.moneyAmount || 0).toLocaleString()}</strong></div>
+                        <div className="registration-detail"><span>Payment status</span><label className="detail-paid"><input className="paid-checkbox" type="checkbox" checked={Boolean(record.paid)} onChange={event => updatePaid(type, record._id, event.target.checked)} /><span>{record.paid ? 'Paid' : 'Unpaid'}</span></label></div>
+                        <div className="registration-detail"><span>Registration date</span><strong>{formatDate(record.date)}</strong></div>
+                        <div className="registration-detail"><span>Hotel</span><strong>{record.hotel || '—'}</strong></div>
+                        {type === 'visitors' && <div className="registration-detail"><span>Places to visit</span><strong>{record.places || '—'}</strong></div>}
+                        <div className="registration-detail passport-detail"><span>Passport scan</span>{record.passportScan ? <div className="passport-actions"><button className="action" onClick={() => viewPassport(type, record._id)}>View</button><button className="action" onClick={() => downloadPassport(type, record._id, record.passportScan!.originalName)}>Download</button></div> : <strong>Not uploaded</strong>}</div>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </Fragment>
+            }) : <tr><td colSpan={6} className="empty">{records.length ? 'No matching registrations.' : 'No registrations yet.'}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
 function FlightsSection({ groups, downloadPassport }: { groups: FlightGroup[]; downloadPassport: (type: RegistrationType, id: string, name: string) => void }) {
   const [opened, setOpened] = useState<string | null>(null)
   const formatDate = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-  return <section className="content flights-page"><div className="table-heading"><div><span className="eyebrow">Passenger manifest</span><h2>Flights by travel dates</h2><p>Groups are built from registered passengers sharing both travel dates.</p></div><span className="form-badge">{groups.length} flight groups</span></div>{groups.length ? <div className="flight-groups">{groups.map(group => { const key = `${group.goDate}|${group.backDate}`; const isOpen = opened === key; return <article className="flight-group" key={key}><button className="flight-summary" aria-expanded={isOpen} onClick={() => setOpened(isOpen ? null : key)}><span><small>Departure · Go Date</small><strong>{formatDate(group.goDate)}</strong></span><span><small>Return · Back Date</small><strong>{formatDate(group.backDate)}</strong></span><span className="flight-passengers"><strong>{group.passengerCount}</strong><small>{group.passengerCount === 1 ? 'passenger' : 'passengers'}</small></span><b aria-hidden="true">{isOpen ? '−' : '+'}</b></button>{isOpen && <div className="flight-passenger-list"><div className="table-wrap"><table><thead><tr><th>Passenger</th><th>Registration</th><th>Passport number</th><th>Phone</th><th>Reference</th><th>Passport scan</th></tr></thead><tbody>{group.passengers.map(passenger => <tr key={`${passenger.type}-${passenger._id}`}><td data-label="Passenger"><strong>{passenger.fullName}</strong></td><td data-label="Registration">{labels[passenger.type]}</td><td data-label="Passport number">{passenger.passportNumber}</td><td data-label="Phone">{passenger.phone}</td><td data-label="Reference">{passenger.reference || '—'}</td><td data-label="Passport scan">{passenger.passportScan && <button className="action" onClick={() => downloadPassport(passenger.type, passenger._id, passenger.passportScan!.originalName)}>Download</button>}</td></tr>)}</tbody></table></div></div>}</article> })}</div> : <div className="flight-empty"><strong>No flight groups yet</strong><p>Flight groups will appear once registrations include travel dates.</p></div>}</section>
+  const types: RegistrationType[] = ['cumrah', 'hajj', 'visitors']
+  return <section className="content flights-page"><div className="table-heading"><div><span className="eyebrow">Passenger manifest</span><h2>Flights by travel dates</h2><p>Groups are split by registration type and matching Go/Back dates.</p></div><span className="form-badge">{groups.length} flight groups</span></div><div className="flight-categories">{types.map(type => { const typedGroups = groups.filter(group => group.type === type); return <section className="flight-category" key={type}><div className="flight-category-heading"><h3>{labels[type]} Flights</h3><span>{typedGroups.length} groups</span></div>{typedGroups.length ? <div className="flight-groups">{typedGroups.map(group => { const key = `${group.type}|${group.goDate}|${group.backDate}`; const isOpen = opened === key; return <article className="flight-group" key={key}><div className="flight-group-heading"><span className="flight-type-badge">{labels[group.type]}</span></div><button className="flight-summary" aria-expanded={isOpen} onClick={() => setOpened(isOpen ? null : key)}><span><small>Departure · Go Date</small><strong>{formatDate(group.goDate)}</strong></span><span><small>Return · Back Date</small><strong>{formatDate(group.backDate)}</strong></span><span className="flight-passengers"><strong>{group.passengerCount}</strong><small>{group.passengerCount === 1 ? 'passenger' : 'passengers'}</small></span><b aria-hidden="true">{isOpen ? '−' : '+'}</b></button>{isOpen && <div className="flight-passenger-list"><div className="table-wrap"><table><thead><tr><th>Passenger</th><th>Registration</th><th>Passport number</th><th>Phone</th><th>Reference</th><th>Passport scan</th></tr></thead><tbody>{group.passengers.map(passenger => <tr key={`${passenger.type}-${passenger._id}`}><td data-label="Passenger"><strong>{passenger.fullName}</strong></td><td data-label="Registration">{labels[passenger.type]}</td><td data-label="Passport number">{passenger.passportNumber}</td><td data-label="Phone">{passenger.phone}</td><td data-label="Reference">{passenger.reference || '—'}</td><td data-label="Passport scan">{passenger.passportScan && <button className="action" onClick={() => downloadPassport(passenger.type, passenger._id, passenger.passportScan!.originalName)}>Download</button>}</td></tr>)}</tbody></table></div></div>}</article> })}</div> : <div className="flight-empty"><strong>No {labels[type]} flight groups</strong><p>Groups appear when registrations have Go and Back dates.</p></div>}</section> })}</div></section>
 }
 function RecycleBin({ records, restore, permanentlyDelete }: { records: DeletedRecord[]; restore: (id: string) => void; permanentlyDelete: (id: string) => void }) { return <section className="content"><div className="table-heading"><div><span className="eyebrow">Archived records</span><h2>Recycle Bin</h2><p>Deleted records stay here until restored or permanently removed.</p></div><span className="form-badge">{records.length} archived</span></div><div className="table-wrap"><table><thead><tr><th>Customer</th><th>Type</th><th>Original data</th><th>Deleted by</th><th>Deleted date</th><th>Actions</th></tr></thead><tbody>{records.length ? records.map(item => <tr key={item._id}><td data-label="Customer"><strong>{item.record.fullName || item.record.username}</strong><small>{item.record.phone || item.record.branch}</small></td><td data-label="Type">{item.recordType === 'user' ? 'User account' : `${labels[item.recordType]} registration`}</td><td data-label="Original data">{item.recordType === 'user' ? item.record.username : `${item.record.reference || '—'} · $${(item.record.moneyAmount || 0).toLocaleString()}`}</td><td data-label="Deleted by">{item.deletedBy?.fullName || item.deletedBy?.username || 'Unknown'}</td><td data-label="Deleted date">{new Date(item.deletedAt).toLocaleDateString()}</td><td data-label="Actions"><button className="action" onClick={() => alert(`${item.record.fullName || item.record.username}\n${item.recordType}\nDeleted by: ${item.deletedBy?.fullName || 'Unknown'}`)}>View</button><button className="action" onClick={() => restore(item._id)}>Restore</button><button className="action danger" onClick={() => permanentlyDelete(item._id)}>Permanently delete</button></td></tr>) : <tr><td colSpan={6} className="empty">The Recycle Bin is empty.</td></tr>}</tbody></table></div></section> }
 function UsersTable({ users, deleteUser }: { users: AuthUser[]; deleteUser: (id: string) => void }) { const editUser = async (user: AuthUser) => { const fullName = prompt('Full name', user.fullName); const username = prompt('Username', user.username); const email = prompt('Email', user.email || ''); if (!fullName || !username || !email) return; const response = await fetch(`${API}/users/${user.id}`, { method: 'PUT', headers: { Authorization: `Bearer ${localStorage.getItem('cabiir-token') || ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fullName, username, email }) }); if (response.ok) location.reload() }; const changePassword = async (user: AuthUser) => { const password = prompt('New password (at least 6 characters)'); if (!password || password.length < 6) return; const response = await fetch(`${API}/users/${user.id}/password`, { method: 'PATCH', headers: { Authorization: `Bearer ${localStorage.getItem('cabiir-token') || ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ password, confirmPassword: password }) }); if (response.ok) alert('Password changed securely.') }; return <section className="content"><div className="table-heading"><div><span className="eyebrow">Branch accounts</span><h2>Created users</h2><p>Passwords are never displayed.</p></div><button className="primary" onClick={() => window.dispatchEvent(new Event('open-user-form'))}>＋ Create user</button></div><div className="table-wrap"><table><thead><tr><th>Full name</th><th>Username</th><th>Dashboard</th><th>Created date</th><th>Actions</th></tr></thead><tbody>{users.map(user => <tr key={user.id}><td data-label="Full name"><strong>{user.fullName}</strong></td><td data-label="Username">{user.username}</td><td data-label="Dashboard">{user.branch}</td><td data-label="Created date">{user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}</td><td data-label="Actions"><button className="action" onClick={() => editUser(user)}>Edit</button><button className="action" onClick={() => changePassword(user)}>Change password</button><button className="action danger" onClick={() => deleteUser(user.id)}>Delete</button></td></tr>)}</tbody></table></div></section> }
