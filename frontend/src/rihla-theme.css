@@ -498,15 +498,53 @@ h2 {
   color: var(--brand-hover);
   background: var(--brand-soft);
   letter-spacing: 0.7px;
+  padding: 12px 9px;
+  font-size: 9px;
+  overflow-wrap: anywhere;
 }
 
 .table-wrap td {
   color: var(--muted);
   border-top-color: var(--line);
+  padding: 12px 9px;
+  font-size: 11px;
 }
 
 .table-wrap td strong {
   color: var(--ink);
+  font-size: 12px;
+}
+
+.table-wrap .registration-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.registration-table th,
+.registration-table td {
+  overflow-wrap: anywhere;
+}
+
+.registration-table th:nth-child(1) { width: 14%; }
+.registration-table th:nth-child(2) { width: 11%; }
+.registration-table th:nth-child(3) { width: 9%; }
+.registration-table th:nth-child(4),
+.registration-table th:nth-child(5) { width: 8.5%; }
+.registration-table th:nth-child(6) { width: 10%; }
+.registration-table th:nth-child(7) { width: 9%; }
+.registration-table th:nth-child(8) { width: 9%; }
+.registration-table th:nth-child(9) { width: 5%; }
+.registration-table th:nth-child(10) { width: 16%; }
+
+.registration-table td[data-label="Actions"] {
+  white-space: nowrap;
+}
+
+.registration-table .action {
+  margin-right: 3px;
+  padding: 3px 4px;
+  font-size: 10px;
 }
 
 .table-wrap td small {
@@ -863,6 +901,78 @@ h2 {
 
 .sidebar > .sidebar-footer {
   order: 7;
+}
+
+@media (max-width: 1100px) {
+  .table-wrap {
+    overflow: visible;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .table-wrap table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  .table-wrap thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .table-wrap tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .table-wrap tbody tr {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: #fff;
+  }
+
+  .table-wrap td {
+    display: grid;
+    grid-template-columns: minmax(88px, 0.75fr) minmax(0, 1.25fr);
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--line);
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .table-wrap td:first-child {
+    border-top: 0;
+  }
+
+  .table-wrap td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 9px;
+    font-weight: 700;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .table-wrap td.empty {
+    display: block;
+    text-align: center !important;
+  }
+
+  .table-wrap td.empty::before {
+    content: none;
+  }
 }
 
 @media (max-width: 900px) {
