@@ -176,7 +176,57 @@ function Login({ onLogin, onBack }: { onLogin: (username: string, password: stri
   const submitForgotPassword = async (event: FormEvent) => { event.preventDefault(); setError(''); try { const response = await fetch(`${API}/auth/forgot-password`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: resetIdentifier }) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Unable to reset password.'); setNotice(data.message); setForgotPassword(false); setResetIdentifier('') } catch (resetError) { setError(resetError instanceof Error ? resetError.message : 'Unable to send reset request.') } }
   return <div className="auth-page"><button className="auth-back" onClick={onBack}>← Back to welcome</button><div className="auth-card"><div className="auth-logo"><img src="/rihla-logo.png" alt="RIHLA Travel Agency" /></div><span className="eyebrow">{forgotPassword ? 'Password recovery' : 'Secure workspace access'}</span><h1>{forgotPassword ? 'Forgot password' : 'Welcome back'}</h1><p>{forgotPassword ? 'Enter your username or email and we will guide the reset request.' : 'Sign in to your assigned travel operations dashboard.'}</p>{error && <div className="auth-error">{error}</div>}{notice && <div className="auth-success">{notice}</div>}{forgotPassword ? <form onSubmit={submitForgotPassword}><label><span>Username or email</span><input required value={resetIdentifier} onChange={event => setResetIdentifier(event.target.value)} /></label><button className="primary auth-submit" type="submit">Send reset request <span>→</span></button><button className="auth-switch" type="button" onClick={() => { setForgotPassword(false); setError('') }}>Back to login</button></form> : <form onSubmit={submitLogin}><label><span>Username</span><input required autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} /></label><label><span>Password</span><div className="password-input"><input required type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{showPassword && <path d="m4 4 16 16" />}</svg></button></div></label><button className="primary auth-submit" type="submit">Login <span>→</span></button></form>}{!forgotPassword && <button className="auth-switch" type="button" onClick={() => { setForgotPassword(true); setError('') }}>Forgot password?</button>}</div></div>
 }
-function Overview({ stats, dashboard }: { stats: Stats; dashboard: string }) { const metric = (type: RegistrationType) => stats.byType.find(item => item.type === type)?.count || 0; return <section className="content"><div className="welcome"><div><span className="eyebrow">{dashboard} office</span><h2>Operations at a glance</h2><p>Live totals from the shared MongoDB workspace.</p></div><div className="welcome-orb">✈</div></div><div className="stat-grid overview-grid"><div className="stat"><span className="stat-icon teal">◈</span><div><small>Cumrah registrations</small><strong>{metric('cumrah')}</strong><em>Live records</em></div></div><div className="stat"><span className="stat-icon orange">✦</span><div><small>Hajj registrations</small><strong>{metric('hajj')}</strong><em>Live records</em></div></div><div className="stat"><span className="stat-icon blue">◌</span><div><small>Visitor registrations</small><strong>{metric('visitors')}</strong><em>Live records</em></div></div><div className="stat"><span className="stat-icon teal">Σ</span><div><small>Total registrations</small><strong>{stats.total}</strong><em>Across all journeys</em></div></div><div className="stat"><span className="stat-icon orange">$</span><div><small>Total money amount</small><strong>${stats.totalMoney.toLocaleString()}</strong><em>All registrations</em></div></div><div className="stat"><span className="stat-icon blue">✓</span><div><small>Paid / unpaid</small><strong>${stats.totalPaid.toLocaleString()}</strong><em>${stats.totalUnpaid.toLocaleString()} unpaid</em></div></div></div></section> }
+type ChartSlice = { label: string; value: number; color: string }
+function DonutChart({ title, items, centerValue, centerLabel }: { title: string; items: ChartSlice[]; centerValue: string; centerLabel: string }) {
+  const total = items.reduce((sum, item) => sum + item.value, 0)
+  const circumference = 2 * Math.PI * 60
+  const segments = items.map((item, index) => {
+    const length = total ? item.value / total * circumference : 0
+    const precedingValue = items.slice(0, index).reduce((sum, precedingItem) => sum + precedingItem.value, 0)
+    return { ...item, length, offset: total ? precedingValue / total * circumference : 0 }
+  })
+  return (
+    <article className="dashboard-chart">
+      <h3>{title}</h3>
+      <div className="dashboard-chart-content">
+        <div className="donut-visual" role="img" aria-label={`${title}: ${items.map(item => `${item.label} ${total ? Math.round(item.value / total * 100) : 0}%`).join(', ')}`}>
+          <svg viewBox="0 0 144 144" aria-hidden="true">
+            <circle className="donut-track" cx="72" cy="72" r="60" />
+            {segments.filter(segment => segment.length > 0).map(segment => {
+              const visibleLength = segment.length - Math.min(6, segment.length / 2)
+              return <circle key={segment.label} cx="72" cy="72" r="60" stroke={segment.color} strokeDasharray={`${visibleLength} ${circumference - visibleLength}`} strokeDashoffset={-segment.offset} />
+            })}
+          </svg>
+          <div className="donut-center"><strong>{centerValue}</strong><small>{centerLabel}</small></div>
+        </div>
+        <ul className="chart-legend">
+          {items.map(item => <li key={item.label}><span className="chart-legend-dot" style={{ backgroundColor: item.color }} /><span className="chart-legend-label">{item.label}</span><strong>{total ? Math.round(item.value / total * 100) : 0}%</strong></li>)}
+        </ul>
+      </div>
+    </article>
+  )
+}
+function Overview({ stats, dashboard }: { stats: Stats; dashboard: string }) {
+  const metric = (type: RegistrationType) => stats.byType.find(item => item.type === type)?.count || 0
+  return <section className="content overview-content">
+    <div className="welcome"><div><span className="eyebrow">{dashboard} office</span><h2>Operations at a glance</h2><p>Live totals from the shared MongoDB workspace.</p></div><div className="welcome-orb">✈</div></div>
+    <div className="stat-grid overview-grid">
+      <div className="stat"><span className="stat-icon teal">◈</span><div><small>Cumrah registrations</small><strong>{metric('cumrah')}</strong><em>Live records</em></div></div>
+      <div className="stat"><span className="stat-icon orange">✦</span><div><small>Hajj registrations</small><strong>{metric('hajj')}</strong><em>Live records</em></div></div>
+      <div className="stat"><span className="stat-icon blue">◌</span><div><small>Visitor registrations</small><strong>{metric('visitors')}</strong><em>Live records</em></div></div>
+      <div className="stat"><span className="stat-icon teal">Σ</span><div><small>Total registrations</small><strong>{stats.total}</strong><em>Across all journeys</em></div></div>
+      <div className="stat"><span className="stat-icon orange">$</span><div><small>Total money amount</small><strong>${stats.totalMoney.toLocaleString()}</strong><em>All registrations</em></div></div>
+      <div className="stat"><span className="stat-icon blue">✓</span><div><small>Paid / unpaid</small><strong>${stats.totalPaid.toLocaleString()}</strong><em>${stats.totalUnpaid.toLocaleString()} unpaid</em></div></div>
+    </div>
+    <div className="dashboard-charts">
+      <DonutChart title="Registration distribution" centerValue={stats.total.toLocaleString()} centerLabel="registrations" items={[
+        { label: 'Cumrah', value: metric('cumrah'), color: '#a55704' },
+        { label: 'Hajj', value: metric('hajj'), color: '#884800' },
+        { label: 'Visitor', value: metric('visitors'), color: '#d99b58' }
+      ]} />
+    </div>
+  </section>
+}
 function RegistrationForm({ type, form, setForm, submit, editing, passportFile, setPassportFile, downloadPassport, onCancel }: { type: RegistrationType; form: typeof emptyForm; setForm: (form: typeof emptyForm) => void; submit: (event: FormEvent) => void; editing: Registration | null; passportFile: File | null; setPassportFile: (file: File | null) => void; downloadPassport: (type: RegistrationType, id: string, name: string) => void; onCancel: () => void }) { const field = (name: keyof typeof emptyForm, label: string, required = true, inputType = 'text') => <label><span>{label}{!required && <i>Optional</i>}</span><input required={required} min={inputType === 'number' ? 0 : undefined} type={inputType} value={form[name]} onChange={event => setForm({ ...form, [name]: event.target.value })} /></label>; return <section className="content form-page"><form onSubmit={submit}><div className="form-heading"><div><span className="eyebrow">Registration details</span><h2>{editing ? 'Update details' : `New ${labels[type]} registration`}</h2><p>Required fields keep each journey ready for the team.</p></div><span className="form-badge">{labels[type]}</span></div><div className="form-grid">{field('fullName', 'Full name')}{field('phone', 'Phone number', true, 'tel')}{field('passportNumber', 'Passport number')}{field('date', 'Registration date', true, 'date')}{field('goDate', 'Go date', true, 'date')}{field('backDate', 'Back date', true, 'date')}{type === 'visitors' && field('places', 'Places to visit')}{field('hotel', 'Hotel', false)}{field('reference', 'Reference')}{field('moneyAmount', 'Money amount (USD)', true, 'number')}<div className="passport-upload"><label htmlFor="passport-scan"><span>Passport Scan <i>Optional · PDF, JPG, JPEG, PNG · up to 5 MB</i></span><input id="passport-scan" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setPassportFile(event.target.files?.[0] || null)} /></label>{passportFile && <small>Selected: {passportFile.name}</small>}{editing?.passportScan && <button type="button" className="action" onClick={() => downloadPassport(type, editing._id, editing.passportScan!.originalName)}>Download current scan</button>}</div></div><div className="form-actions"><button type="button" className="secondary" onClick={onCancel}>Cancel</button><button type="submit" className="primary">{editing ? 'Save changes' : 'Save registration'} <span>→</span></button></div></form></section> }
 function UserForm({ form, setForm, submit }: { form: UserFormData; setForm: (form: UserFormData) => void; submit: (event: FormEvent) => void }) {
   const field = (name: keyof UserFormData, label: string, type = 'text') => <label><span>{label}</span><input required type={type} minLength={name === 'username' ? 3 : name === 'password' || name === 'confirmPassword' ? 6 : undefined} value={form[name]} onChange={event => setForm({ ...form, [name]: event.target.value })} /></label>
