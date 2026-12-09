@@ -169,7 +169,57 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
 }
 
 function Welcome({ onLogin }: { onLogin: () => void }) {
-  return <div className="landing"><header className="landing-header"><a className="landing-brand"><img src={BRAND_LOGO} alt="RIHLA Travel Agency" /></a><nav><a href="#about">Ku saabsan</a><a href="#services">Adeegyada</a><button onClick={onLogin}>Login</button></nav></header><section className="landing-hero"><div className="hero-copy"><span className="eyebrow">RIHLA Travel Agency</span><h1>Ku soo dhawoow<br /><b>RIHLA Travel Agency.</b></h1><p>RIHLA Travel Agency waa shirkad ka shaqaysa adeegyada safarrada iyo socdaallada, iyadoo dadka u fududaysa safarrada Sucuudiga, Hajjka, Cumrada, dalxiisyada iyo safarrada kala duwan ee meelo badan oo dunida ah.</p></div><div className="logo-panel"><div className="rihla-logo" /><span className="route route-one">✦ Jeddah</span><span className="route route-two">Hargeisa ◇</span></div></section></div>
+  return (
+    <div className="landing">
+      <header className="landing-header">
+        <a className="landing-brand"><img src={BRAND_LOGO} alt="RIHLA Travel Agency" /></a>
+        <nav><a href="#about">Ku saabsan</a><a href="#services">Adeegyada</a><button onClick={onLogin}>Login</button></nav>
+      </header>
+      <section className="landing-hero" id="about">
+        <div className="hero-copy">
+          <span className="eyebrow">RIHLA Travel Agency</span>
+          <h1>Ku soo dhawoow<br /><b>RIHLA Travel Agency.</b></h1>
+          <p>RIHLA Travel Agency waa shirkad ka shaqaysa adeegyada safarrada iyo socdaallada, iyadoo dadka u fududaysa safarrada Sucuudiga, Hajjka, Cumrada, dalxiisyada iyo safarrada kala duwan ee meelo badan oo dunida ah.</p>
+        </div>
+        <div className="logo-panel"><div className="rihla-logo" /><span className="route route-one">✦ Jeddah</span><span className="route route-two">Hargeisa ◇</span></div>
+      </section>
+      <section className="landing-services" id="services" aria-labelledby="landing-services-title">
+        <div className="landing-services-heading">
+          <span className="eyebrow">Adeegyada RIHLA</span>
+          <h2 id="landing-services-title">Adeegyada Cumrada</h2>
+          <p lang="ar" dir="rtl">شركة رحلة الحج والعمرة</p>
+        </div>
+        <ul className="landing-service-list">
+          <li><span aria-hidden="true">🎟️</span><strong>Fiisaha</strong></li>
+          <li><span aria-hidden="true">✈️</span><strong>Ticket Go &amp; Back</strong></li>
+          <li><span aria-hidden="true">🏨</span><strong>Hotelska Maka &amp; Madina</strong></li>
+          <li><span aria-hidden="true">🚌</span><strong>Gaadiidka</strong></li>
+          <li><span aria-hidden="true">🕌</span><strong>Booqashooyinka</strong></li>
+          <li><span aria-hidden="true">✨</span><strong>Culimo ku hagaysa</strong></li>
+        </ul>
+        <div className="landing-contact-list">
+          <article className="landing-contact-card">
+            <span className="landing-contact-icon" aria-hidden="true">☎</span>
+            <div><h3>Kala Soo Xidhiidh</h3><a href="tel:0633803333">063-3803333</a></div>
+          </article>
+          <article className="landing-contact-card">
+            <span className="landing-contact-icon" aria-hidden="true">⌖</span>
+            <div><h3>Xafiiska</h3><p>Xafiisku wuxuu ku yaallaa Masjid Cali Matan, xaggiisa galbeed.</p></div>
+          </article>
+        </div>
+      </section>
+      <figure className="landing-hajj-photo">
+        <div className="landing-hajj-image-frame">
+          <img src="/landing-kaaba-hajj-4k.jpg" alt="Kacbada iyo dadka xajka gudanaya ee Masjidka Xaramka" width={3840} height={2693} loading="lazy" decoding="async" />
+          <span className="landing-hajj-light-rays" aria-hidden="true" />
+        </div>
+        <figcaption>
+          Sawir: <a href="https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj_-_edited.jpg" target="_blank" rel="noreferrer">Adli Wahid, tafatiray Basile Morin · Wikimedia Commons</a>
+          {' · '}<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
+        </figcaption>
+      </figure>
+    </div>
+  )
 }
 function Login({ onLogin, onBack }: { onLogin: (username: string, password: string) => Promise<void>; onBack: () => void }) {
   const [username, setUsername] = useState(''); const [password, setPassword] = useState(''); const [showPassword, setShowPassword] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [forgotPassword, setForgotPassword] = useState(false); const [resetIdentifier, setResetIdentifier] = useState('')
