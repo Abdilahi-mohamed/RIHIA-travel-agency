@@ -116,6 +116,12 @@ const addRegistrationRoutes = type => { const Model = models[type];
       const record = await Model.findById(req.params.id).select('passportScan');
       const scan = record?.passportScan;
       if (!scan || !/^[a-zA-Z0-9-]+\.(pdf|jpg|jpeg|png)$/.test(scan.filename)) return res.status(404).json({ message: 'Passport scan not found.' });
+      if (req.query.view === 'true') {
+        res.type(scan.mimetype);
+        res.set('X-Content-Type-Options', 'nosniff');
+        res.set('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(scan.originalName)}`);
+        return res.sendFile(path.join(passportUploads, scan.filename), error => { if (error) next(error); });
+      }
       res.download(path.join(passportUploads, scan.filename), scan.originalName, error => { if (error) next(error); });
     } catch (error) { next(error); }
   });
@@ -132,8 +138,8 @@ app.get('/api/flights', requireAuth, async (_, res, next) => {
     }));
     const grouped = new Map();
     for (const passenger of records.flat()) {
-      const key = JSON.stringify([passenger.goDate, passenger.backDate]);
-      if (!grouped.has(key)) grouped.set(key, { goDate: passenger.goDate, backDate: passenger.backDate, passengers: [] });
+      const key = JSON.stringify([passenger.type, passenger.goDate, passenger.backDate]);
+      if (!grouped.has(key)) grouped.set(key, { type: passenger.type, goDate: passenger.goDate, backDate: passenger.backDate, passengers: [] });
       grouped.get(key).passengers.push(passenger);
     }
     const groups = Array.from(grouped.values())
