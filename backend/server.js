@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const app = express();
@@ -15,20 +16,53 @@ const JWT_SECRET = process.env.JWT_SECRET || 'cabiir-development-secret-change-m
 const dnsServers = String(process.env.MONGODB_DNS_SERVERS || '8.8.8.8,1.1.1.1').split(',').map(server => server.trim()).filter(Boolean);
 if (dnsServers.length) dns.setServers(dnsServers);
 const uploads = path.join(__dirname, 'uploads');
+const passportUploads = path.join(__dirname, 'private', 'passport-scans');
 fs.mkdirSync(uploads, { recursive: true });
+fs.mkdirSync(passportUploads, { recursive: true });
 app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 app.use('/uploads', express.static(uploads));
 
 const storage = multer.diskStorage({ destination: uploads, filename: (_, file, cb) => cb(null, `profile-${Date.now()}${path.extname(file.originalname).toLowerCase()}`) });
 const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 }, fileFilter: (_, file, cb) => cb(null, /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)) });
-const registrationSchema = new mongoose.Schema({ fullName: { type: String, required: true, trim: true, maxlength: 100 }, phone: { type: String, required: true, trim: true, maxlength: 30 }, passportNumber: { type: String, required: true, trim: true, maxlength: 40 }, date: { type: String, required: true }, goDate: { type: String, required: true }, backDate: { type: String, required: true }, hotel: { type: String, trim: true, maxlength: 120 }, places: { type: String, trim: true, maxlength: 500 }, reference: { type: String, default: '—', trim: true, maxlength: 80 }, moneyAmount: { type: Number, default: 0, min: 0 }, paid: { type: Boolean, default: false } }, { timestamps: true });
+const passportUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 }, fileFilter: (_, file, cb) => {
+  const extension = path.extname(file.originalname).toLowerCase();
+  const allowed = { 'application/pdf': ['.pdf'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'] };
+  if (allowed[file.mimetype]?.includes(extension)) return cb(null, true);
+  const error = new Error('Passport scan must be a PDF, JPG, JPEG, or PNG file.');
+  error.status = 400;
+  cb(error);
+} });
+const registrationSchema = new mongoose.Schema({ fullName: { type: String, required: true, trim: true, maxlength: 100 }, phone: { type: String, required: true, trim: true, maxlength: 30 }, passportNumber: { type: String, required: true, trim: true, maxlength: 40 }, date: { type: String, required: true }, goDate: { type: String, required: true }, backDate: { type: String, required: true }, hotel: { type: String, trim: true, maxlength: 120 }, places: { type: String, trim: true, maxlength: 500 }, reference: { type: String, default: '—', trim: true, maxlength: 80 }, moneyAmount: { type: Number, default: 0, min: 0 }, paid: { type: Boolean, default: false }, passportScan: { filename: String, originalName: String, mimetype: String } }, { timestamps: true });
 const deletedSchema = new mongoose.Schema({ originalId: { type: mongoose.Schema.Types.ObjectId, required: true }, recordType: { type: String, enum: ['cumrah', 'hajj', 'visitors', 'user'], required: true }, record: { type: mongoose.Schema.Types.Mixed, required: true }, deletedBy: { id: mongoose.Schema.Types.ObjectId, fullName: String, username: String }, deletedAt: { type: Date, default: Date.now } }, { timestamps: true });
 const userSchema = new mongoose.Schema({ fullName: { type: String, required: true, trim: true, maxlength: 100 }, email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 120 }, username: { type: String, required: true, unique: true, lowercase: true, trim: true, minlength: 3, maxlength: 40 }, passwordHash: { type: String, required: true }, branch: { type: String, enum: ['hargeisa', 'jidda'], required: true }, profileImage: String, logoImage: String }, { timestamps: true });
 const models = { cumrah: mongoose.model('CumrahRegistration', registrationSchema, 'cumrahRegistrations'), hajj: mongoose.model('HajjRegistration', registrationSchema, 'hajjRegistrations'), visitors: mongoose.model('VisitorRegistration', registrationSchema, 'visitorRegistrations') };
 const DeletedRecord = mongoose.model('DeletedRecord', deletedSchema, 'deletedRecords');
 const User = mongoose.model('User', userSchema, 'users');
-const cleanPayload = body => { const allowed = ['fullName', 'phone', 'passportNumber', 'date', 'goDate', 'backDate', 'hotel', 'places', 'reference']; const payload = Object.fromEntries(allowed.filter(key => body[key] !== undefined).map(key => [key, String(body[key]).trim()])); if (body.moneyAmount !== undefined) payload.moneyAmount = Number(body.moneyAmount); if (body.paid !== undefined) payload.paid = Boolean(body.paid); return payload; };
+const cleanPayload = body => { const allowed = ['fullName', 'phone', 'passportNumber', 'date', 'goDate', 'backDate', 'hotel', 'places', 'reference']; const payload = Object.fromEntries(allowed.filter(key => body[key] !== undefined).map(key => [key, String(body[key]).trim()])); if (body.moneyAmount !== undefined) payload.moneyAmount = Number(body.moneyAmount); if (body.paid !== undefined) payload.paid = body.paid === true || body.paid === 'true'; return payload; };
+const savePassportScan = async file => {
+  if (!file) return undefined;
+  const extension = path.extname(file.originalname).toLowerCase();
+  const validSignature = extension === '.pdf' ? file.buffer.subarray(0, 5).toString() === '%PDF-' :
+    extension === '.png' ? file.buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) :
+      extension === '.jpg' || extension === '.jpeg' ? file.buffer.subarray(0, 3).equals(Buffer.from([255, 216, 255])) : false;
+  if (!validSignature) {
+    const error = new Error('The uploaded passport scan is not a valid PDF, JPG, JPEG, or PNG file.');
+    error.status = 400;
+    throw error;
+  }
+  const filename = `passport-${crypto.randomUUID()}${extension}`;
+  await fs.promises.writeFile(path.join(passportUploads, filename), file.buffer, { flag: 'wx', mode: 0o600 });
+  return { filename, originalName: path.basename(file.originalname).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 120), mimetype: file.mimetype };
+};
+const removePassportScan = async scan => {
+  if (!scan?.filename) return;
+  try {
+    await fs.promises.unlink(path.join(passportUploads, scan.filename));
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('Could not remove passport scan:', error.message);
+  }
+};
 const publicUser = user => ({ id: user._id, fullName: user.fullName, email: user.email, username: user.username, branch: user.branch, profileImage: Boolean(user.profileImage), logoImage: Boolean(user.logoImage), createdAt: user.createdAt });
 const publicDeleted = item => { const data = item.toObject ? item.toObject() : item; if (data.recordType === 'user' && data.record) { const { passwordHash, ...safeRecord } = data.record; data.record = safeRecord; } return data; };
 const tokenFor = user => jwt.sign({ id: user._id.toString(), branch: user.branch, username: user.username }, JWT_SECRET, { expiresIn: '8h' });
@@ -45,13 +79,69 @@ app.get('/api/auth/me', requireAuth, (req, res) => res.json({ user: publicUser(r
 app.post('/api/auth/logout', requireAuth, (_, res) => res.status(204).end());
 
 const addRegistrationRoutes = type => { const Model = models[type];
-  app.post(`/api/${type}`, requireAuth, async (req, res, next) => { try { res.status(201).json(await Model.create(cleanPayload(req.body))); } catch (error) { error.status = 400; next(error); } });
+  app.post(`/api/${type}`, requireAuth, passportUpload.single('passportScan'), async (req, res, next) => {
+    let passportScan;
+    try {
+      passportScan = await savePassportScan(req.file);
+      const payload = cleanPayload(req.body);
+      if (passportScan) payload.passportScan = passportScan;
+      res.status(201).json(await Model.create(payload));
+    } catch (error) {
+      await removePassportScan(passportScan);
+      error.status = error.status || 400;
+      next(error);
+    }
+  });
   app.get(`/api/${type}`, requireAuth, async (_, res, next) => { try { res.json(await Model.find().sort({ createdAt: -1 })); } catch (error) { next(error); } });
   app.get(`/api/${type}/:id`, requireAuth, async (req, res, next) => { try { const data = await Model.findById(req.params.id); if (!data) return res.status(404).json({ message: 'Record not found' }); res.json(data); } catch (error) { next(error); } });
-  app.put(`/api/${type}/:id`, requireAuth, async (req, res, next) => { try { const data = await Model.findByIdAndUpdate(req.params.id, cleanPayload(req.body), { new: true, runValidators: true }); if (!data) return res.status(404).json({ message: 'Record not found' }); res.json(data); } catch (error) { error.status = 400; next(error); } });
+  app.put(`/api/${type}/:id`, requireAuth, passportUpload.single('passportScan'), async (req, res, next) => {
+    let passportScan;
+    try {
+      const existing = await Model.findById(req.params.id);
+      if (!existing) return res.status(404).json({ message: 'Record not found' });
+      passportScan = await savePassportScan(req.file);
+      const payload = cleanPayload(req.body);
+      if (passportScan) payload.passportScan = passportScan;
+      const data = await Model.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
+      if (passportScan) await removePassportScan(existing.passportScan);
+      res.json(data);
+    } catch (error) {
+      await removePassportScan(passportScan);
+      error.status = error.status || 400;
+      next(error);
+    }
+  });
+  app.get(`/api/${type}/:id/passport-scan`, requireAuth, async (req, res, next) => {
+    try {
+      const record = await Model.findById(req.params.id).select('passportScan');
+      const scan = record?.passportScan;
+      if (!scan || !/^[a-zA-Z0-9-]+\.(pdf|jpg|jpeg|png)$/.test(scan.filename)) return res.status(404).json({ message: 'Passport scan not found.' });
+      res.download(path.join(passportUploads, scan.filename), scan.originalName, error => { if (error) next(error); });
+    } catch (error) { next(error); }
+  });
   app.delete(`/api/${type}/:id`, requireAuth, async (req, res, next) => { try { const data = await Model.findById(req.params.id); if (!data) return res.status(404).json({ message: 'Record not found' }); await DeletedRecord.create({ originalId: data._id, recordType: type, record: data.toObject(), deletedBy: { id: req.user._id, fullName: req.user.fullName, username: req.user.username } }); await data.deleteOne(); res.status(204).end(); } catch (error) { next(error); } });
 };
 Object.keys(models).forEach(addRegistrationRoutes);
+app.get('/api/flights', requireAuth, async (_, res, next) => {
+  try {
+    const records = await Promise.all(Object.entries(models).map(async ([type, Model]) => {
+      const passengers = await Model.find({ goDate: { $exists: true, $ne: '' }, backDate: { $exists: true, $ne: '' } })
+        .select('fullName phone passportNumber goDate backDate reference passportScan')
+        .lean();
+      return passengers.map(passenger => ({ ...passenger, type }));
+    }));
+    const grouped = new Map();
+    for (const passenger of records.flat()) {
+      const key = JSON.stringify([passenger.goDate, passenger.backDate]);
+      if (!grouped.has(key)) grouped.set(key, { goDate: passenger.goDate, backDate: passenger.backDate, passengers: [] });
+      grouped.get(key).passengers.push(passenger);
+    }
+    const groups = Array.from(grouped.values())
+      .map(group => ({ ...group, passengerCount: group.passengers.length }))
+      .sort((left, right) => left.goDate.localeCompare(right.goDate) || left.backDate.localeCompare(right.backDate));
+    res.json({ groups });
+  } catch (error) { next(error); }
+});
 app.patch('/api/:type/:id/payment', requireAuth, async (req, res, next) => { try { const Model = models[req.params.type]; if (!Model) return res.status(404).json({ message: 'Registration type not found' }); const data = await Model.findByIdAndUpdate(req.params.id, { paid: Boolean(req.body.paid) }, { new: true, runValidators: true }); if (!data) return res.status(404).json({ message: 'Record not found' }); res.json(data); } catch (error) { next(error); } });
 app.get('/api/overview', requireAuth, async (_, res, next) => { try { const grouped = await Promise.all(Object.entries(models).map(async ([type, Model]) => { const [summary] = await Model.aggregate([{ $group: { _id: null, count: { $sum: 1 }, money: { $sum: '$moneyAmount' }, paid: { $sum: { $cond: ['$paid', '$moneyAmount', 0] } } } }]); return { type, count: summary?.count || 0, money: summary?.money || 0, paid: summary?.paid || 0 }; })); const totals = grouped.reduce((result, item) => ({ count: result.count + item.count, money: result.money + item.money, paid: result.paid + item.paid }), { count: 0, money: 0, paid: 0 }); res.json({ byType: grouped, total: totals.count, totalMoney: totals.money, totalPaid: totals.paid, totalUnpaid: totals.money - totals.paid }); } catch (error) { next(error); } });
 app.get('/api/users', requireAuth, requireBranch('hargeisa'), async (_, res, next) => { try { res.json(await User.find().select('-passwordHash').sort({ createdAt: -1 })); } catch (error) { next(error); } });
@@ -61,14 +151,17 @@ app.delete('/api/users/:id', requireAuth, requireBranch('hargeisa'), async (req,
 app.get('/api/recycle-bin', requireAuth, async (_, res, next) => { try { res.json((await DeletedRecord.find().sort({ deletedAt: -1 })).map(publicDeleted)); } catch (error) { next(error); } });
 app.get('/api/recycle-bin/:id', requireAuth, async (req, res, next) => { try { const record = await DeletedRecord.findById(req.params.id); if (!record) return res.status(404).json({ message: 'Deleted record not found' }); res.json(publicDeleted(record)); } catch (error) { next(error); } });
 app.post('/api/recycle-bin/:id/restore', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { const deleted = await DeletedRecord.findById(req.params.id); if (!deleted) return res.status(404).json({ message: 'Deleted record not found' }); if (deleted.recordType === 'user') { const restoredUser = await User.create({ ...deleted.record, _id: deleted.originalId }); await deleted.deleteOne(); return res.json(publicUser(restoredUser)); } const Model = models[deleted.recordType]; const { _id, __v, ...record } = deleted.record; const restored = await Model.create({ ...record, _id: deleted.originalId }); await deleted.deleteOne(); res.json(restored); } catch (error) { error.status = 400; next(error); } });
-app.delete('/api/recycle-bin/:id', requireAuth, async (req, res, next) => { try { const deleted = await DeletedRecord.findByIdAndDelete(req.params.id); if (!deleted) return res.status(404).json({ message: 'Deleted record not found' }); res.status(204).end(); } catch (error) { next(error); } });
+app.delete('/api/recycle-bin/:id', requireAuth, async (req, res, next) => { try { const deleted = await DeletedRecord.findByIdAndDelete(req.params.id); if (!deleted) return res.status(404).json({ message: 'Deleted record not found' }); await removePassportScan(deleted.record?.passportScan); res.status(204).end(); } catch (error) { next(error); } });
 
 app.get('/api/manager/profile', requireAuth, async (req, res, next) => { try { if (!req.user.profileImage) return res.status(404).end(); res.sendFile(req.user.profileImage); } catch (error) { next(error); } });
 app.put('/api/manager/profile', requireAuth, upload.single('profile'), async (req, res, next) => { try { if (!req.file) return res.status(400).json({ message: 'A valid image is required' }); await User.findByIdAndUpdate(req.user._id, { profileImage: req.file.path }); res.json({ message: 'Profile image updated.' }); } catch (error) { next(error); } });
 app.patch('/api/manager/account', requireAuth, async (req, res, next) => { try { const fullName = String(req.body.fullName || '').trim(); const username = String(req.body.username || '').trim().toLowerCase(); if (!fullName || username.length < 3) return res.status(400).json({ message: 'Full name and a valid username are required.' }); const user = await User.findByIdAndUpdate(req.user._id, { fullName, username }, { new: true, runValidators: true }).select('-passwordHash'); res.json(publicUser(user)); } catch (error) { error.status = error.code === 11000 ? 409 : 400; error.message = error.code === 11000 ? 'That username is already in use.' : error.message; next(error); } });
 app.get('/api/manager/logo', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { if (!req.user.logoImage) return res.status(404).end(); res.sendFile(req.user.logoImage); } catch (error) { next(error); } });
 app.put('/api/manager/logo', requireAuth, requireBranch('hargeisa'), upload.single('logo'), async (req, res, next) => { try { if (!req.file) return res.status(400).json({ message: 'A valid image is required' }); await User.findByIdAndUpdate(req.user._id, { logoImage: req.file.path }); res.json({ message: 'Dashboard logo updated.' }); } catch (error) { next(error); } });
-app.use((error, _, res, __) => res.status(error.status || 500).json({ message: error.name === 'ValidationError' ? 'Please complete all required fields.' : error.message || 'Server error' }));
+app.use((error, _, res, __) => {
+  const status = error.status || (error instanceof multer.MulterError ? error.code === 'LIMIT_FILE_SIZE' ? 413 : 400 : 500);
+  res.status(status).json({ message: error.name === 'ValidationError' ? 'Please complete all required fields.' : error.message || 'Server error' });
+});
 
 async function seedManagers() { const defaults = [{ fullName: 'Yasiin Mohamed', username: process.env.HARGEISA_USERNAME || 'yasiin', password: process.env.HARGEISA_PASSWORD || 'yasiin123', branch: 'hargeisa' }, { fullName: 'Jidda Manager', username: process.env.JIDDA_USERNAME || 'jidda', password: process.env.JIDDA_PASSWORD || 'jidda123', branch: 'jidda' }]; for (const manager of defaults) { if (!(await User.exists({ username: manager.username }))) await User.create({ ...manager, passwordHash: await bcrypt.hash(manager.password, 12) }); } }
 async function connectDatabase() { while (true) { try { await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 }); await seedManagers(); console.log('MongoDB connected; manager accounts ready.'); return; } catch (error) { console.error('MongoDB connection failed; retrying in 5 seconds:', error.message); await new Promise(resolve => setTimeout(resolve, 5000)); } } }
