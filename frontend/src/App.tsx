@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 import './landing.css'
@@ -7,7 +7,7 @@ import './features.css'
 import './rihla-theme.css'
 
 type RegistrationType = 'cumrah' | 'hajj' | 'visitors'
-type View = 'overview' | RegistrationType | 'registration-detail' | 'flights' | 'recycle' | 'users' | `new-${RegistrationType}` | 'new-user'
+type View = 'overview' | RegistrationType | 'registration-detail' | 'flights' | 'flight-detail' | 'recycle' | 'users' | `new-${RegistrationType}` | 'new-user'
 type PassportScan = { filename: string; originalName: string; mimetype: string }
 type Registration = { _id: string; fullName: string; phone: string; passportNumber: string; date: string; goDate: string; backDate: string; hotel?: string; places?: string; reference: string; moneyAmount: number; paid: boolean; passportScan?: PassportScan; createdAt?: string }
 type FlightGroup = { type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'fullName' | 'phone' | 'passportNumber' | 'date' | 'goDate' | 'backDate' | 'hotel' | 'places' | 'reference' | 'moneyAmount' | 'paid' | 'passportScan'> & { type: RegistrationType })[] }
@@ -27,6 +27,7 @@ function App() {
   const [view, setView] = useState<View>('overview')
   const [records, setRecords] = useState<Registration[]>([])
   const [flightGroups, setFlightGroups] = useState<FlightGroup[]>([])
+  const [selectedFlightGroup, setSelectedFlightGroup] = useState<FlightGroup | null>(null)
   const [deletedRecords, setDeletedRecords] = useState<DeletedRecord[]>([])
   const [users, setUsers] = useState<AuthUser[]>([])
   const [stats, setStats] = useState(initialStats)
@@ -59,6 +60,7 @@ function App() {
   useEffect(() => { const openUserForm = () => { setUserForm(emptyUser); setView('new-user'); setMobileNav(false) }; window.addEventListener('open-user-form', openUserForm); return () => window.removeEventListener('open-user-form', openUserForm) }, [])
   const openForm = (type: RegistrationType, record?: Registration) => { setView(`new-${type}`); setEditing(record || null); setForm(record ? { ...emptyForm, ...record, moneyAmount: String(record.moneyAmount) } : emptyForm); setPassportFile(null); setMobileNav(false) }
   const openRegistrationDetails = (type: RegistrationType, record: Registration) => { setSelectedRegistration({ type, record }); setView('registration-detail'); setMobileNav(false) }
+  const openFlightDetails = (group: FlightGroup) => { setSelectedFlightGroup(group); setView('flight-detail') }
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     const type = view.replace('new-', '') as RegistrationType
@@ -128,16 +130,16 @@ function App() {
       <nav aria-label="Workspace">
         <button className={view === 'overview' ? 'active' : ''} onClick={() => { setView('overview'); setMobileNav(false) }}><SidebarIcon name="overview" />Overview</button>
         {navItems.map(item => <button key={item} className={view === item ? 'active' : ''} onClick={() => { setView(item); setMobileNav(false) }}><SidebarIcon name={item} />{labels[item]} Registrations</button>)}
-        <button className={view === 'flights' ? 'active' : ''} onClick={() => { setView('flights'); setMobileNav(false) }}><span className="sidebar-icon sidebar-flight-icon" aria-hidden="true">✈</span>Flights</button>
+        <button className={view === 'flights' || view === 'flight-detail' ? 'active' : ''} onClick={() => { setView('flights'); setMobileNav(false) }}><span className="sidebar-icon sidebar-flight-icon" aria-hidden="true">✈</span>Flights</button>
         {dashboard === 'hargeisa' && <button className={view === 'users' ? 'active' : ''} onClick={() => { setView('users'); setMobileNav(false) }}><SidebarIcon name="users" />Create Users</button>}
       </nav>
       <div className="sidebar-footer"><button className={view === 'recycle' ? 'active' : ''} onClick={() => { setView('recycle'); setMobileNav(false) }}><SidebarIcon name="recycle" />Recycle Bin</button><button onClick={logout}><SidebarIcon name="logout" />Log out</button><small><img className="sidebar-footer-logo" src={logo || '/rihla-logo.png'} alt="" />© 2026 RIHLA Travel Agency</small></div>
     </aside>
     <main>
-      <header><button className="mobile-toggle" onClick={() => setMobileNav(true)}>☰</button><div><div className="crumb">{dashboard}</div><h1>{view === 'overview' ? `${authUser.fullName}, welcome back` : view === 'registration-detail' ? `${labels[selectedRegistration?.type || 'cumrah']} Registration Details` : view === 'flights' ? 'Flights' : view === 'recycle' ? 'Recycle Bin' : view === 'users' ? 'Created users' : view === 'new-user' ? 'Create user' : view.startsWith('new-') ? `${editing ? 'Edit' : 'Register'} ${labels[view.replace('new-', '') as RegistrationType]}` : `${labels[view as RegistrationType]} Registrations`}</h1></div><div className="header-actions"><span className="date">{new Date().toLocaleDateString()}</span></div></header>
+      <header><button className="mobile-toggle" onClick={() => setMobileNav(true)}>☰</button><div><div className="crumb">{dashboard}</div><h1>{view === 'overview' ? `${authUser.fullName}, welcome back` : view === 'registration-detail' ? `${labels[selectedRegistration?.type || 'cumrah']} Registration Details` : view === 'flight-detail' ? `${labels[selectedFlightGroup?.type || 'cumrah']} Flight Details` : view === 'flights' ? 'Flights' : view === 'recycle' ? 'Recycle Bin' : view === 'users' ? 'Created users' : view === 'new-user' ? 'Create user' : view.startsWith('new-') ? `${editing ? 'Edit' : 'Register'} ${labels[view.replace('new-', '') as RegistrationType]}` : `${labels[view as RegistrationType]} Registrations`}</h1></div><div className="header-actions"><span className="date">{new Date().toLocaleDateString()}</span></div></header>
       {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
       {view === 'overview' ? <Overview stats={stats} dashboard={dashboard} />
-        : view === 'flights' ? <FlightsSection groups={flightGroups} downloadPassport={downloadPassport} />
+        : view === 'flights' || view === 'flight-detail' ? null
           : view === 'recycle' ? <RecycleBin records={deletedRecords} restore={restore} permanentlyDelete={permanentlyDelete} />
             : view === 'users' ? <UsersTable users={users} deleteUser={deleteUser} />
               : view === 'new-user' ? <UserForm form={userForm} setForm={setUserForm} submit={submitUser} />
@@ -145,6 +147,8 @@ function App() {
                   : null}
       {registrationListType && <div hidden={view === 'registration-detail'}><RegistrationTable key={registrationListType} type={registrationListType} records={records} openForm={openForm} openDetails={openRegistrationDetails} remove={remove} dashboard={dashboard} /></div>}
       {view === 'registration-detail' && selectedRegistration && <RegistrationDetailsPage type={selectedRegistration.type} record={records.find(record => record._id === selectedRegistration.record._id) || selectedRegistration.record} onBack={() => setView(selectedRegistration.type)} updatePaid={updatePaid} downloadPassport={downloadPassport} viewPassport={viewPassport} />}
+      {(view === 'flights' || view === 'flight-detail') && <div hidden={view === 'flight-detail'}><FlightsSection groups={flightGroups} openFlight={openFlightDetails} /></div>}
+      {view === 'flight-detail' && selectedFlightGroup && <FlightDetailsPage group={selectedFlightGroup} onBack={() => setView('flights')} downloadPassport={downloadPassport} viewPassport={viewPassport} />}
     </main>
   </div>
 }
@@ -240,9 +244,8 @@ function RegistrationDetailsPage({ type, record, onBack, updatePaid, downloadPas
     </div>
   </section>
 }
-function FlightsSection({ groups, downloadPassport }: { groups: FlightGroup[]; downloadPassport: (type: RegistrationType, id: string, name: string) => void }) {
+function FlightsSection({ groups, openFlight }: { groups: FlightGroup[]; openFlight: (group: FlightGroup) => void }) {
   const [openedCategory, setOpenedCategory] = useState<RegistrationType | null>(null)
-  const [opened, setOpened] = useState<string | null>(null)
   const formatDate = (date: string) => date ? new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
   const types: RegistrationType[] = ['cumrah', 'hajj', 'visitors']
   return (
@@ -268,7 +271,6 @@ function FlightsSection({ groups, downloadPassport }: { groups: FlightGroup[]; d
                 aria-expanded={categoryOpen}
                 onClick={() => {
                   setOpenedCategory(categoryOpen ? null : type)
-                  setOpened(null)
                 }}
               >
                 <span className="flight-category-title"><h3>{labels[type]} Flights</h3><small>{typedGroups.length} {typedGroups.length === 1 ? 'group' : 'groups'}</small></span>
@@ -278,37 +280,14 @@ function FlightsSection({ groups, downloadPassport }: { groups: FlightGroup[]; d
                 {typedGroups.length ? (
                   <div className="flight-groups">
                     {typedGroups.map(group => {
-                      const key = `${group.type}|${group.goDate}|${group.backDate}`
-                      const isOpen = opened === key
                       return (
-                        <article className="flight-group" key={key}>
-                          <button className="flight-summary" aria-expanded={isOpen} onClick={() => setOpened(isOpen ? null : key)}>
+                        <article className="flight-group" key={`${group.type}|${group.goDate}|${group.backDate}`}>
+                          <button className="flight-summary" aria-label={`Open ${labels[group.type]} flight departing ${formatDate(group.goDate)} and returning ${formatDate(group.backDate)}`} onClick={() => openFlight(group)}>
                             <span><small>Departure · Go Date</small><strong>{formatDate(group.goDate)}</strong></span>
                             <span><small>Return · Back Date</small><strong>{formatDate(group.backDate)}</strong></span>
                             <span className="flight-passengers"><strong>{group.passengerCount}</strong><small>{group.passengerCount === 1 ? 'passenger' : 'passengers'}</small></span>
-                            <b aria-hidden="true">{isOpen ? '−' : '+'}</b>
+                            <b aria-hidden="true">→</b>
                           </button>
-                          {isOpen && <div className="flight-passenger-list">
-                            <div className="table-wrap">
-                              <table>
-                                <thead><tr><th>Passenger</th><th>Passport number</th><th>Go date</th><th>Back date</th><th>Phone</th><th>Registration date</th><th>Hotel</th><th>Places to visit</th><th>Amount</th><th>Payment</th><th>Reference</th><th>Passport scan</th></tr></thead>
-                                <tbody>{group.passengers.map(passenger => <tr key={`${passenger.type}-${passenger._id}`}>
-                                  <td data-label="Passenger"><strong>{passenger.fullName}</strong></td>
-                                  <td data-label="Passport number">{passenger.passportNumber}</td>
-                                  <td data-label="Go date">{formatDate(passenger.goDate)}</td>
-                                  <td data-label="Back date">{formatDate(passenger.backDate)}</td>
-                                  <td data-label="Phone">{passenger.phone}</td>
-                                  <td data-label="Registration date">{formatDate(passenger.date)}</td>
-                                  <td data-label="Hotel">{passenger.hotel || '—'}</td>
-                                  <td data-label="Places to visit">{passenger.places || '—'}</td>
-                                  <td data-label="Amount">${(passenger.moneyAmount || 0).toLocaleString()}</td>
-                                  <td data-label="Payment">{passenger.paid ? 'Paid' : 'Unpaid'}</td>
-                                  <td data-label="Reference">{passenger.reference || '—'}</td>
-                                  <td data-label="Passport scan">{passenger.passportScan && <button className="action" onClick={() => downloadPassport(passenger.type, passenger._id, passenger.passportScan!.originalName)}>Download</button>}</td>
-                                </tr>)}</tbody>
-                              </table>
-                            </div>
-                          </div>}
                         </article>
                       )
                     })}
@@ -318,6 +297,54 @@ function FlightsSection({ groups, downloadPassport }: { groups: FlightGroup[]; d
             </section>
           )
         })}
+      </div>
+    </section>
+  )
+}
+function FlightDetailsPage({ group, onBack, downloadPassport, viewPassport }: { group: FlightGroup; onBack: () => void; downloadPassport: (type: RegistrationType, id: string, name: string) => void; viewPassport: (type: RegistrationType, id: string) => Promise<void> }) {
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const formatDate = (date: string) => date ? new Date(`${date}T00:00:00`).toLocaleDateString() : '—'
+  return (
+    <section className="content flight-details-page">
+      <button className="secondary details-back" onClick={onBack}>← Back to Flights</button>
+      <div className="details-page-heading">
+        <div>
+          <span className="eyebrow">{labels[group.type]} flight group</span>
+          <h2>{formatDate(group.goDate)} · {formatDate(group.backDate)}</h2>
+          <p>Departure · Go Date / Return · Back Date</p>
+        </div>
+        <span className="form-badge">{group.passengerCount} {group.passengerCount === 1 ? 'passenger' : 'passengers'}</span>
+      </div>
+      <div className="table-wrap flight-details-table">
+        <table>
+          <thead><tr><th>Passenger</th><th>Passport number</th><th>Go date</th><th>Back date</th><th>Phone</th></tr></thead>
+          <tbody>{group.passengers.map(passenger => {
+            const expanded = expandedId === passenger._id
+            const toggle = () => setExpandedId(expanded ? null : passenger._id)
+            return <Fragment key={`${passenger.type}-${passenger._id}`}>
+              <tr className={expanded ? 'flight-passenger-row expanded' : 'flight-passenger-row'} onClick={toggle}>
+                <td data-label="Passenger"><button className="flight-passenger-toggle" aria-expanded={expanded} onClick={event => { event.stopPropagation(); toggle() }}><span>{passenger.fullName}</span><span className="expand-indicator" aria-hidden="true">{expanded ? '−' : '+'}</span></button></td>
+                <td data-label="Passport number">{passenger.passportNumber}</td>
+                <td data-label="Go date">{formatDate(passenger.goDate)}</td>
+                <td data-label="Back date">{formatDate(passenger.backDate)}</td>
+                <td data-label="Phone">{passenger.phone}</td>
+              </tr>
+              {expanded && <tr className="flight-passenger-details-row">
+                <td colSpan={5}>
+                  <div className="registration-info-grid flight-passenger-detail-grid">
+                    <div className="registration-info"><span>Registration date</span><strong>{formatDate(passenger.date)}</strong></div>
+                    <div className="registration-info"><span>Hotel</span><strong>{passenger.hotel || '—'}</strong></div>
+                    {group.type === 'visitors' && <div className="registration-info"><span>Places to visit</span><strong>{passenger.places || '—'}</strong></div>}
+                    <div className="registration-info"><span>Money amount</span><strong>${(passenger.moneyAmount || 0).toLocaleString()}</strong></div>
+                    <div className="registration-info"><span>Payment status</span><strong>{passenger.paid ? 'Paid' : 'Unpaid'}</strong></div>
+                    <div className="registration-info"><span>Reference</span><strong>{passenger.reference || '—'}</strong></div>
+                    <div className="registration-info passport-info"><span>Passport scan</span>{passenger.passportScan ? <div className="passport-actions"><button className="action" onClick={event => { event.stopPropagation(); void viewPassport(passenger.type, passenger._id) }}>View</button><button className="action" onClick={event => { event.stopPropagation(); void downloadPassport(passenger.type, passenger._id, passenger.passportScan!.originalName) }}>Download</button></div> : <strong>Not uploaded</strong>}</div>
+                  </div>
+                </td>
+              </tr>}
+            </Fragment>
+          })}</tbody>
+        </table>
       </div>
     </section>
   )

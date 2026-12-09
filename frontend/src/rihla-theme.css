@@ -1046,29 +1046,28 @@ h2 {
 }
 
 .flight-category-content {
-  padding: 14px;
+  padding: 10px 12px 12px;
 }
 
 .flight-groups {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .flight-group {
   overflow: hidden;
   border: 1px solid var(--brand);
-  border-radius: 14px;
+  border-radius: 9px;
   background: var(--brand);
-  box-shadow: 0 8px 24px #a5570418;
 }
 
 .flight-summary {
   display: grid;
   width: 100%;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto 18px;
   align-items: center;
-  gap: 20px;
-  padding: 20px;
+  gap: 14px;
+  padding: 16px;
   color: #fff;
   text-align: left;
   background: var(--brand);
@@ -1090,9 +1089,9 @@ h2 {
 }
 
 .flight-summary small {
-  margin-bottom: 5px;
+  margin-bottom: 4px;
   color: #f5e7d8;
-  font-size: 11px;
+  font-size: 10px;
 }
 
 .flight-summary > span > strong {
@@ -1107,22 +1106,95 @@ h2 {
 
 .flight-summary .flight-passengers strong {
   color: #fff;
-  font-size: 20px;
+  font-size: 18px;
 }
 
 .flight-summary > b {
   color: #fff;
-  font-size: 20px;
+  font-size: 22px;
 }
 
-.flight-passenger-list {
-  padding: 0 14px 14px;
-  border-top: 1px solid var(--brand-line);
-  background: #fff;
+.flight-details-table {
+  margin-top: 18px;
 }
 
-.flight-passenger-list .table-wrap {
-  border-color: var(--brand-line);
+.flight-passenger-row {
+  cursor: pointer;
+}
+
+.flight-passenger-row.expanded {
+  background: var(--brand-soft);
+}
+
+.flight-passenger-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flight-passenger-toggle:hover {
+  color: var(--brand);
+}
+
+.flight-passenger-toggle .expand-indicator {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid var(--brand-line);
+  border-radius: 50%;
+  color: var(--brand);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.flight-passenger-details-row > td {
+  padding: 0 !important;
+  border-top: 0 !important;
+}
+
+.flight-passenger-detail-grid {
+  margin: 0 10px 12px;
+}
+
+@media (max-width: 1100px) {
+  .table-wrap.flight-details-table tbody {
+    gap: 0;
+  }
+
+  .table-wrap.flight-details-table tbody tr.flight-passenger-row {
+    margin-bottom: 10px;
+  }
+
+  .table-wrap.flight-details-table tbody tr.flight-passenger-details-row {
+    overflow: visible;
+    margin-top: -10px;
+    margin-bottom: 10px;
+    border: 0;
+    background: transparent;
+  }
+
+  .table-wrap.flight-details-table tr.flight-passenger-details-row > td {
+    display: block;
+    padding: 0 !important;
+    border: 0;
+  }
+
+  .table-wrap.flight-details-table .flight-passenger-detail-grid {
+    margin: 0 8px;
+    padding: 10px;
+  }
 }
 
 .flight-empty {
@@ -1412,19 +1484,11 @@ h2 {
   .flight-summary {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto 18px;
     gap: 10px;
-    padding: 15px 12px;
+    padding: 13px 12px;
   }
 
   .flight-summary > span > strong {
-    font-size: 12px;
-  }
-
-  .flight-summary small {
-    font-size: 9px;
-  }
-
-  .flight-passenger-list {
-    padding: 0 9px 9px;
+    font-size: 13px;
   }
 
   .landing-header {
