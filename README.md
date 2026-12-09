@@ -19,7 +19,7 @@ The API starts even when MongoDB is temporarily unavailable and retries the data
 
 Each of `/api/cumrah`, `/api/hajj`, and `/api/visitors` supports `GET`, `POST`, `GET /:id`, `PUT /:id`, and `DELETE /:id`. Registration requests may include an optional multipart `passportScan` file (PDF, JPG/JPEG, or PNG, up to 5 MB). Passport files are stored outside the public uploads directory and can only be downloaded or viewed inline through the authenticated `GET /api/:type/:id/passport-scan` route (`?view=true` for inline viewing).
 
-`GET /api/flights` returns separate groups per registration type and matching Go Date/Back Date, including each group’s passenger count and passenger records. The manager profile image uses `PUT /api/manager/profile` with a multipart `profile` file field.
+`GET /api/flights` returns separate groups per registration type and matching Go Date/Back Date, sorted by Go Date descending, including each group’s passenger count and passenger records. The manager profile image uses `PUT /api/manager/profile` with a multipart `profile` file field.
 
 `npm run build` type-checks and builds the frontend. `npm --prefix backend run check` validates backend syntax.
 # React + TypeScript + Vite

@@ -132,7 +132,7 @@ app.get('/api/flights', requireAuth, async (_, res, next) => {
   try {
     const records = await Promise.all(Object.entries(models).map(async ([type, Model]) => {
       const passengers = await Model.find({ goDate: { $exists: true, $ne: '' }, backDate: { $exists: true, $ne: '' } })
-        .select('fullName phone passportNumber goDate backDate reference passportScan')
+        .select('fullName phone passportNumber date goDate backDate hotel places reference moneyAmount paid passportScan')
         .lean();
       return passengers.map(passenger => ({ ...passenger, type }));
     }));
@@ -144,7 +144,7 @@ app.get('/api/flights', requireAuth, async (_, res, next) => {
     }
     const groups = Array.from(grouped.values())
       .map(group => ({ ...group, passengerCount: group.passengers.length }))
-      .sort((left, right) => left.goDate.localeCompare(right.goDate) || left.backDate.localeCompare(right.backDate));
+      .sort((left, right) => right.goDate.localeCompare(left.goDate) || right.backDate.localeCompare(left.backDate));
     res.json({ groups });
   } catch (error) { next(error); }
 });

@@ -97,21 +97,31 @@ select:focus-visible {
 
 .manager {
   min-width: 0;
-  margin: 0 0 22px;
-  padding: 12px 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
+  margin: 0 0 14px;
+  padding: 4px 4px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
 }
 
 .manager img {
   flex: none;
+  width: 34px;
+  height: 34px;
   border-color: var(--brand-line);
 }
 
+.manager small {
+  display: none;
+}
+
+.manager > div {
+  min-width: 0;
+}
+
 .manager strong,
-.sidebar button,
-.nav-overview {
+.sidebar button {
   color: var(--ink);
 }
 
@@ -125,6 +135,13 @@ select:focus-visible {
   color: var(--brand);
 }
 
+.manager strong {
+  overflow: hidden;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .upload {
   color: var(--brand);
 }
@@ -135,13 +152,7 @@ select:focus-visible {
   font-weight: 700;
 }
 
-.workspace-label,
-.other-label {
-  margin-top: 20px;
-}
-
-.sidebar button,
-.nav-overview {
+.sidebar button {
   border-radius: 9px;
   color: var(--ink);
   font-size: 13px;
@@ -149,36 +160,27 @@ select:focus-visible {
 }
 
 .sidebar nav button,
-.nav-overview,
-.side-create {
+.sidebar-footer button {
   min-height: 40px;
 }
 
-.sidebar nav button span,
-.side-create span {
+.sidebar nav button span {
   flex: none;
   color: var(--brand);
 }
 
 .sidebar nav button:hover,
-.nav-overview:hover,
-.side-create:hover,
 .sidebar-footer button:hover {
   color: var(--brand-hover);
   background: var(--brand-soft);
 }
 
 .sidebar nav button.active,
-.side-create.active,
-.nav-overview.active {
+.sidebar-footer button.active {
   color: var(--brand-hover);
   background: var(--brand-soft);
   box-shadow: inset 3px 0 var(--brand);
   font-weight: 700;
-}
-
-.nav-overview.active {
-  color: var(--brand-hover);
 }
 
 .sidebar-footer {
@@ -186,9 +188,17 @@ select:focus-visible {
 }
 
 .sidebar-footer small {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   padding-left: 12px;
   font-size: 10px;
+}
+
+.sidebar-footer-logo {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
 }
 
 .sidebar-footer small::after {
@@ -196,8 +206,6 @@ select:focus-visible {
 }
 
 .sidebar nav button,
-.sidebar .nav-overview,
-.sidebar .sidebar-compact-action,
 .sidebar-footer button {
   display: flex;
   align-items: center;
@@ -215,30 +223,6 @@ select:focus-visible {
   width: 20px;
   font-size: 20px;
   line-height: 1;
-}
-
-.sidebar .sidebar-compact-action {
-  min-height: 36px;
-  padding: 8px 12px !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
-}
-
-.sidebar .sidebar-compact-action .sidebar-icon {
-  width: 16px;
-  height: 16px;
-}
-
-.sidebar .other-label {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  font-size: 9px;
-}
-
-.sidebar .other-label .sidebar-icon {
-  width: 15px;
-  height: 15px;
 }
 
 main {
@@ -653,101 +637,97 @@ h2 {
   vertical-align: middle;
 }
 
-.customer-toggle {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 0;
+.customer-open {
+  padding: 0;
   border: 0;
   color: var(--ink);
   background: transparent;
   text-align: left;
-  font-size: 11px;
+  font-size: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
-.customer-toggle:hover,
-.customer-toggle:focus-visible {
+.customer-open:hover,
+.customer-open:focus-visible {
   color: var(--brand);
 }
 
-.expand-indicator {
-  display: grid;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  border: 1px solid var(--brand-line);
-  border-radius: 50%;
-  color: var(--brand);
-  font-size: 14px;
-  line-height: 1;
+.registration-row-clickable {
+  cursor: pointer;
 }
 
-.registration-row.expanded {
-  background: var(--brand-soft);
-}
-
-.registration-details-row > td {
-  padding: 0 !important;
-  border: 0 !important;
-}
-
-.registration-details-expand {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 240ms ease, opacity 180ms ease;
-}
-
-.registration-details-expand.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.registration-details-grid {
-  display: grid;
-  min-height: 0;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-  overflow: hidden;
-  padding: 0 16px;
+.registration-row-clickable:hover {
   background: #fcfaf8;
-  transition: padding 240ms ease;
 }
 
-.registration-details-expand.is-open .registration-details-grid {
+.registration-details-page {
+  max-width: 1120px;
+}
+
+.details-back {
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+}
+
+.details-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 15px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+}
+
+.details-page-heading h2 {
+  margin: 8px 0 5px;
+}
+
+.details-page-heading p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.registration-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
   padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fcfaf8;
 }
 
-.registration-detail {
+.registration-info {
   min-width: 0;
-  padding: 11px 12px;
+  min-height: 76px;
+  padding: 13px 14px;
+  overflow-wrap: anywhere;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: #fff;
-  overflow-wrap: anywhere;
 }
 
-.registration-detail > span {
+.registration-info > span {
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: 8px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: uppercase;
 }
 
-.registration-detail > strong {
+.registration-info > strong {
   color: var(--ink);
-  font-size: 12px;
+  font-size: 13px;
 }
 
-.registration-detail .action {
+.registration-info .action {
   max-width: 100%;
   overflow-wrap: anywhere;
   text-align: left;
@@ -1008,60 +988,78 @@ h2 {
 
 .flight-categories {
   display: grid;
-  gap: 24px;
+  gap: 14px;
 }
 
 .flight-category {
-  display: grid;
+  overflow: hidden;
   min-width: 0;
-  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px #00000008;
 }
 
 .flight-category-heading {
   display: flex;
+  width: 100%;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 8px;
+  padding: 16px 18px;
+  color: var(--ink);
+  text-align: left;
+  background: #fff;
+  border: 0;
+  cursor: pointer;
+}
+
+.flight-category-heading:hover {
+  background: #fcfaf8;
+}
+
+.flight-category.is-open .flight-category-heading {
   border-bottom: 1px solid var(--line);
 }
 
-.flight-category-heading h3 {
+.flight-category-title {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.flight-category-title h3 {
   margin: 0;
   color: var(--ink);
   font-size: 15px;
 }
 
-.flight-category-heading > span {
+.flight-category-title small {
   color: var(--muted);
   font-size: 11px;
 }
 
-.flight-group-heading {
-  padding: 12px 18px 0;
+.flight-category-heading > b {
+  flex: none;
+  color: var(--brand);
+  font-size: 20px;
 }
 
-.flight-type-badge {
-  display: inline-flex;
-  padding: 5px 9px;
-  border-radius: 999px;
-  color: var(--brand-hover);
-  background: var(--brand-soft);
-  font-size: 10px;
-  font-weight: 700;
+.flight-category-content {
+  padding: 14px;
 }
 
 .flight-groups {
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 
 .flight-group {
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--brand);
   border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 8px 24px #00000008;
+  background: var(--brand);
+  box-shadow: 0 8px 24px #a5570418;
 }
 
 .flight-summary {
@@ -1071,15 +1069,15 @@ h2 {
   align-items: center;
   gap: 20px;
   padding: 20px;
-  color: var(--ink);
+  color: #fff;
   text-align: left;
-  background: #fff;
+  background: var(--brand);
   border: 0;
   cursor: pointer;
 }
 
 .flight-summary:hover {
-  background: #fcfaf8;
+  background: var(--brand-hover);
 }
 
 .flight-summary span {
@@ -1093,12 +1091,13 @@ h2 {
 
 .flight-summary small {
   margin-bottom: 5px;
-  color: var(--muted);
+  color: #f5e7d8;
   font-size: 11px;
 }
 
 .flight-summary > span > strong {
   overflow-wrap: anywhere;
+  color: #fff;
   font-size: 14px;
 }
 
@@ -1107,17 +1106,23 @@ h2 {
 }
 
 .flight-summary .flight-passengers strong {
-  color: var(--brand);
+  color: #fff;
   font-size: 20px;
 }
 
 .flight-summary > b {
-  color: var(--brand);
+  color: #fff;
   font-size: 20px;
 }
 
 .flight-passenger-list {
   padding: 0 14px 14px;
+  border-top: 1px solid var(--brand-line);
+  background: #fff;
+}
+
+.flight-passenger-list .table-wrap {
+  border-color: var(--brand-line);
 }
 
 .flight-empty {
@@ -1136,35 +1141,6 @@ h2 {
   margin-top: 7px;
   color: var(--muted);
   font-size: 13px;
-}
-
-.sidebar > .nav-overview {
-  order: 1;
-}
-
-.sidebar > .workspace-label {
-  order: 2;
-}
-
-.sidebar > nav {
-  order: 3;
-}
-
-.hargeisa .sidebar > .other-label {
-  order: 4;
-}
-
-.hargeisa .sidebar > button.side-create:nth-of-type(2) {
-  order: 5;
-}
-
-.hargeisa .sidebar > button.side-create:nth-of-type(3),
-.jidda .sidebar > button.side-create:nth-of-type(2) {
-  order: 6;
-}
-
-.sidebar > .sidebar-footer {
-  order: 7;
 }
 
 @media (max-width: 1100px) {
@@ -1258,37 +1234,6 @@ h2 {
   .table-wrap td.empty::before {
     content: none;
   }
-
-  .registration-table tbody {
-    gap: 0;
-  }
-
-  .registration-table tbody tr.registration-row {
-    margin-bottom: 10px;
-  }
-
-  .table-wrap tbody tr.registration-details-row {
-    overflow: visible;
-    border: 0;
-    margin-top: -10px;
-    margin-bottom: 10px;
-    background: transparent;
-  }
-
-  .table-wrap tr.registration-details-row > td {
-    display: block;
-    padding: 0 !important;
-    border: 0;
-  }
-
-  .registration-details-grid {
-    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-    padding: 0 10px;
-  }
-
-  .registration-details-expand.is-open .registration-details-grid {
-    padding: 10px;
-  }
 }
 
 @media (max-width: 900px) {
@@ -1333,17 +1278,18 @@ h2 {
     left: 0;
   }
 
-  .brand {
-    min-height: 118px;
-  }
-
-  .brand-image {
-    width: 82px;
-    height: 106px;
-  }
-
   .close-nav {
     color: var(--brand);
+  }
+
+  .details-page-heading {
+    align-items: flex-start;
+    padding: 18px;
+  }
+
+  .registration-info-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    padding: 10px;
   }
 
   main > header {
