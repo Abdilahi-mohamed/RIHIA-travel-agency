@@ -1,10 +1,9 @@
 services:
   - type: web
-    name: cabiir-api
+    name: cabiir-ta
     runtime: node
-    rootDir: backend
-    buildCommand: npm install
-    startCommand: npm start
+    buildCommand: npm install --prefix backend && npm install --prefix frontend && npm run build --prefix frontend
+    startCommand: npm --prefix backend start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
@@ -15,25 +14,19 @@ services:
         value: 8.8.8.8,1.1.1.1
       - key: JWT_SECRET
         generateValue: true
-      - key: CORS_ORIGINS
-        sync: false
       - key: HARGEISA_USERNAME
         value: yasiin
       - key: HARGEISA_PASSWORD
         sync: false
-      - key: HARGEISA_EMAIL
-        sync: false
       - key: JIDDA_USERNAME
         value: jidda
       - key: JIDDA_PASSWORD
-        sync: false
-      - key: JIDDA_EMAIL
         sync: false
       - key: UPLOAD_DIR
         value: /var/data/uploads
       - key: PASSPORT_UPLOAD_DIR
         value: /var/data/passport-scans
     disk:
-      name: cabiir-uploads
+      name: cabiir-data
       mountPath: /var/data
       sizeGB: 1

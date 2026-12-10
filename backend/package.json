@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "commonjs",
   "scripts": {
+    "build": "npm --prefix ../frontend run build && npm run check",
     "start": "node server.js",
     "dev": "nodemon server.js",
     "check": "node --check server.js"

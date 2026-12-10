@@ -28,10 +28,12 @@ Each of `/api/cumrah`, `/api/hajj`, and `/api/visitors` supports `GET`, `POST`, 
 ## Online deployment
 
 1. Rotate the exposed MongoDB Atlas database password and create a replacement database user.
-2. Allow the hosting provider's network IPs in MongoDB Atlas, or temporarily configure Atlas Network Access to `0.0.0.0/0` only if the database deployment is protected and monitored.
-3. In Render, create the API service from `render.yaml`. Set `MONGODB_URI`, `CORS_ORIGINS`, and the Hargeisa/Jidda manager credentials in the Render dashboard.
-4. Deploy `frontend/` to Vercel. Set `VITE_API_URL` to the deployed Render API URL plus `/api`, for example `https://cabiir-api.onrender.com/api`.
-5. Set `CORS_ORIGINS` to the exact Vercel frontend URL, for example `https://cabiir.vercel.app`, and redeploy the API.
+2. Push this repository to GitHub and create a Render Blueprint using `render.yaml`. The single web service builds and serves both frontend and API.
+3. Enter the new `MONGODB_URI` and strong Hargeisa/Jidda manager credentials when Render prompts for the `sync: false` values. Render generates `JWT_SECRET`.
+4. Allow the hosting provider's network IPs in MongoDB Atlas. If the provider uses dynamic outbound IPs, configure Atlas Network Access accordingly and use a strong database user password.
+5. Deploy. The persistent disk stores uploaded profile images and private passport scans across service restarts.
+
+The Render URL serves the app and API from the same origin; no separate Vercel deployment or `VITE_API_URL` is needed for production.
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
