@@ -12,14 +12,30 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || 'cabiir-development-secret-change-me';
+const JWT_SECRET = process.env.NODE_ENV === 'production'
+  ? process.env.JWT_SECRET
+  : process.env.JWT_SECRET || 'cabiir-development-secret-change-me';
+if (!JWT_SECRET) {
+  console.error('JWT_SECRET is required in production.');
+  process.exit(1);
+}
+const corsOrigins = String(process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
 const dnsServers = String(process.env.MONGODB_DNS_SERVERS || '8.8.8.8,1.1.1.1').split(',').map(server => server.trim()).filter(Boolean);
 if (dnsServers.length) dns.setServers(dnsServers);
-const uploads = path.join(__dirname, 'uploads');
-const passportUploads = path.join(__dirname, 'private', 'passport-scans');
+const uploads = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
+const passportUploads = process.env.PASSPORT_UPLOAD_DIR || path.join(__dirname, 'private', 'passport-scans');
 fs.mkdirSync(uploads, { recursive: true });
 fs.mkdirSync(passportUploads, { recursive: true });
-app.use(cors());
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || corsOrigins.includes(origin)) return callback(null, true);
+    callback(new Error('This origin is not allowed by CORS.'));
+  },
+  credentials: true
+}));
 app.use(express.json({ limit: '100kb' }));
 app.use('/uploads', express.static(uploads));
 
@@ -169,6 +185,33 @@ app.use((error, _, res, __) => {
   res.status(status).json({ message: error.name === 'ValidationError' ? 'Please complete all required fields.' : error.message || 'Server error' });
 });
 
-async function seedManagers() { const defaults = [{ fullName: 'Yasiin Mohamed', username: process.env.HARGEISA_USERNAME || 'yasiin', password: process.env.HARGEISA_PASSWORD || 'yasiin123', branch: 'hargeisa' }, { fullName: 'Jidda Manager', username: process.env.JIDDA_USERNAME || 'jidda', password: process.env.JIDDA_PASSWORD || 'jidda123', branch: 'jidda' }]; for (const manager of defaults) { if (!(await User.exists({ username: manager.username }))) await User.create({ ...manager, passwordHash: await bcrypt.hash(manager.password, 12) }); } }
-async function connectDatabase() { while (true) { try { await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 }); await seedManagers(); console.log('MongoDB connected; manager accounts ready.'); return; } catch (error) { console.error('MongoDB connection failed; retrying in 5 seconds:', error.message); await new Promise(resolve => setTimeout(resolve, 5000)); } } }
+async function seedManagers() {
+  const defaults = [
+    { fullName: 'Yasiin Mohamed', email: process.env.HARGEISA_EMAIL || 'hargeisa.manager@cabiir.local', username: process.env.HARGEISA_USERNAME || 'yasiin', password: process.env.HARGEISA_PASSWORD || 'yasiin123', branch: 'hargeisa' },
+    { fullName: 'Jidda Manager', email: process.env.JIDDA_EMAIL || 'jidda.manager@cabiir.local', username: process.env.JIDDA_USERNAME || 'jidda', password: process.env.JIDDA_PASSWORD || 'jidda123', branch: 'jidda' }
+  ];
+  for (const manager of defaults) {
+    if (!(await User.exists({ username: manager.username }))) {
+      const { password, ...managerData } = manager;
+      await User.create({ ...managerData, passwordHash: await bcrypt.hash(password, 12) });
+    }
+  }
+}
+async function connectDatabase() {
+  if (!process.env.MONGODB_URI) {
+    console.error('MONGODB_URI is required.');
+    process.exit(1);
+  }
+  while (true) {
+    try {
+      await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+      await seedManagers();
+      console.log('MongoDB connected; manager accounts ready.');
+      return;
+    } catch (error) {
+      console.error('MongoDB connection failed; retrying in 5 seconds:', error.message);
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    }
+  }
+}
 app.listen(PORT, () => { console.log(`SAFA Travel Agency API running on ${PORT}`); connectDatabase(); });
