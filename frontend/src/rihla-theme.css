@@ -777,68 +777,227 @@ h2 {
 
 .registration-details-page {
   max-width: 1120px;
+  display: grid;
+  gap: 16px;
 }
 
-.details-back {
-  margin-bottom: 20px;
+.registration-detail-toolbar,
+.registration-detail-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.registration-detail-toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.registration-detail-toolbar .details-back {
   border: 1px solid var(--line);
 }
 
-.details-page-heading {
-  display: flex;
+.registration-detail-toolbar-actions {
   flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.registration-record-id {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.registration-print-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.registration-print-button:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.registration-detail-icon {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+
+.registration-print-button .registration-detail-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--brand);
+}
+
+.registration-identity-card {
+  position: relative;
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 15px;
-  padding: 22px 24px;
+  gap: 18px;
+  overflow: hidden;
+  padding: 22px 24px 22px 28px;
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 14px;
   background: #fff;
+  box-shadow: 0 2px 10px -1px #00000008;
 }
 
-.details-page-heading h2 {
-  margin: 8px 0 5px;
+.registration-identity-accent {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 5px;
+  background: var(--brand);
 }
 
-.details-page-heading p {
+.registration-identity-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.registration-initials {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #e8d8c6;
+  border-radius: 14px;
+  color: var(--brand);
+  background: #f8f0e5;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.registration-identity-card .eyebrow {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.registration-identity-card h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(18px, 2.4vw, 24px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.registration-identity-card p {
+  margin-top: 5px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.registration-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border: 1px solid #e8d8c6;
+  border-radius: 10px;
+  color: var(--brand);
+  background: #fbf7f0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.registration-type-badge > span,
+.registration-payment-badge > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .registration-info-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 12px;
-  padding: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+  padding: 15px;
   border: 1px solid var(--line);
-  border-radius: 13px;
-  background: #fcfaf8;
+  border-radius: 14px;
+  background: #fbf8f3;
 }
 
 .registration-info {
   min-width: 0;
-  min-height: 76px;
-  padding: 13px 14px;
+  min-height: 86px;
+  padding: 15px 16px;
   overflow-wrap: anywhere;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 11px;
   background: #fff;
+  box-shadow: 0 1px 3px #00000005;
+  transition: border-color 150ms ease;
 }
 
-.registration-info > span {
-  display: block;
-  margin-bottom: 8px;
+.registration-info:hover {
+  border-color: #d7bc9a;
+}
+
+.registration-info-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.registration-info-label > span {
   color: var(--muted);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.65px;
   text-transform: uppercase;
+}
+
+.registration-info-label .registration-detail-icon {
+  color: #b68750;
+  opacity: .8;
 }
 
 .registration-info > strong {
   color: var(--ink);
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.registration-payment-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.registration-payment-badge.paid {
+  border-color: #bce6cf;
+  color: #137347;
+  background: #effaf3;
+}
+
+.registration-payment-badge.unpaid {
+  border-color: #f0d4b0;
+  color: #99580f;
+  background: #fff8ed;
 }
 
 .registration-info .action {
@@ -850,22 +1009,64 @@ h2 {
 .passport-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 8px;
 }
 
-.detail-paid {
+.registration-passport-card .action {
+  padding: 6px 10px;
+  border: 1px solid #e8d8c6;
+  border-radius: 7px;
+  color: var(--brand);
+  background: #fbf7f0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.registration-passport-card .action:hover {
+  background: #f4ebde;
+}
+
+.registration-operations {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
-  color: var(--ink);
-  font-size: 12px;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 10px -1px #00000008;
 }
 
-.detail-paid .paid-checkbox {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  transform: none;
+.registration-operations p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.registration-operation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.registration-operation-actions .primary,
+.registration-operation-actions .secondary {
+  min-width: 100px;
+}
+
+.registration-operation-actions .registration-delete {
+  border: 1px solid #e8c9c4;
+  color: #a63e35;
+  background: #fff8f7;
+}
+
+.registration-operation-actions .registration-delete:hover {
+  border-color: #d7a29b;
+  background: #fff0ee;
 }
 
 .action,
@@ -979,6 +1180,195 @@ h2 {
 
 .landing-footer {
   color: var(--muted);
+}
+
+.landing-services {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 48px clamp(20px, 5vw, 76px) 54px;
+}
+
+.landing-services-heading {
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.landing-services-heading h2 {
+  margin: 9px 0;
+  color: var(--ink);
+  font-size: clamp(22px, 3vw, 30px);
+}
+
+.landing-services-heading p {
+  color: var(--brand-hover);
+  font-size: clamp(19px, 2.5vw, 25px);
+  font-weight: 600;
+}
+
+.landing-service-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-service-list li {
+  display: flex;
+  min-width: 0;
+  min-height: 68px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--brand-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 18px #a557040a;
+}
+
+.landing-service-list li > span {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  font-size: 19px;
+}
+
+.landing-service-list strong {
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.landing-contact-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.landing-contact-card {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 17px;
+  border: 1px solid var(--brand-line);
+  border-radius: 12px;
+  background: var(--brand-soft);
+}
+
+.landing-contact-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--brand);
+  font-size: 19px;
+}
+
+.landing-contact-card h3 {
+  margin: 2px 0 5px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.landing-contact-card a,
+.landing-contact-card p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.landing-contact-card a {
+  color: var(--brand-hover);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.landing-hajj-photo {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 5vw, 76px) 24px;
+}
+
+.landing-hajj-image-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--brand-line);
+  border-radius: 18px;
+  box-shadow: 0 14px 36px #a5570418;
+}
+
+.landing-hajj-image-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 55%;
+}
+
+.landing-hajj-light-rays {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 48% 0, rgba(255, 241, 204, 0.18), transparent 56%),
+    linear-gradient(112deg, transparent 28%, rgba(255, 245, 220, 0.12) 37%, transparent 47%),
+    linear-gradient(72deg, transparent 50%, rgba(255, 245, 220, 0.1) 59%, transparent 68%);
+  mix-blend-mode: screen;
+  opacity: 0.5;
+}
+
+.landing-hajj-photo figcaption {
+  margin: 8px 2px 0;
+  color: var(--muted);
+  font-size: 10px;
+  text-align: right;
+}
+
+.landing-hajj-photo figcaption a {
+  color: var(--brand-hover);
+  text-decoration: none;
+}
+
+@media (max-width: 650px) {
+  .landing-services {
+    padding: 38px 18px 42px;
+  }
+
+  .landing-service-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .landing-service-list li {
+    gap: 9px;
+    padding: 11px 9px;
+  }
+
+  .landing-contact-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-hajj-photo {
+    padding: 0 18px 20px;
+  }
+}
+
+@media (max-width: 420px) {
+  .landing-service-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .auth-page {
@@ -1105,236 +1495,228 @@ h2 {
   stroke-width: 1.7;
 }
 
-.flight-categories {
-  display: grid;
-  gap: 14px;
+.flight-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
 }
 
-.flight-category {
-  overflow: hidden;
-  min-width: 0;
+.flight-section-heading h2 {
+  margin-top: 7px;
+}
+
+.flight-type-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 5px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   background: #fff;
-  box-shadow: 0 8px 24px #00000008;
 }
 
-.flight-category-heading {
+.flight-type-tab {
   display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px;
-  color: var(--ink);
-  text-align: left;
-  background: #fff;
-  border: 0;
-  cursor: pointer;
-}
-
-.flight-category-heading:hover {
-  background: #fcfaf8;
-}
-
-.flight-category.is-open .flight-category-heading {
-  border-bottom: 1px solid var(--line);
-}
-
-.flight-category-title {
-  display: grid;
   min-width: 0;
-  gap: 4px;
-}
-
-.flight-category-title h3 {
-  margin: 0;
-  color: var(--ink);
-  font-size: 15px;
-}
-
-.flight-category-title small {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.flight-category-heading > b {
-  flex: none;
-  color: var(--brand);
-  font-size: 20px;
-}
-
-.flight-category-content {
-  padding: 10px 12px 12px;
-}
-
-.flight-groups {
-  display: grid;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-}
-
-.flight-group {
-  overflow: hidden;
-  border: 1px solid var(--brand);
+  padding: 10px 14px;
+  border: 1px solid transparent;
   border-radius: 9px;
-  background: var(--brand);
-}
-
-.flight-summary {
-  display: grid;
-  width: 100%;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto 18px;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-  color: #fff;
-  text-align: left;
-  background: var(--brand);
-  border: 0;
-  cursor: pointer;
-}
-
-.flight-summary:hover {
-  background: var(--brand-hover);
-}
-
-.flight-summary span {
-  min-width: 0;
-}
-
-.flight-summary small,
-.flight-summary strong {
-  display: block;
-}
-
-.flight-summary small {
-  margin-bottom: 4px;
-  color: #f5e7d8;
-  font-size: 10px;
-}
-
-.flight-summary > span > strong {
-  overflow-wrap: anywhere;
-  color: #fff;
-  font-size: 14px;
-}
-
-.flight-passengers {
-  text-align: center;
-}
-
-.flight-summary .flight-passengers strong {
-  color: #fff;
-  font-size: 18px;
-}
-
-.flight-summary > b {
-  color: #fff;
-  font-size: 22px;
-}
-
-.flight-details-table {
-  margin-top: 18px;
-}
-
-.flight-passenger-row {
-  cursor: pointer;
-}
-
-.flight-passenger-row.expanded {
-  background: var(--brand-soft);
-}
-
-.flight-passenger-toggle {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 0;
-  border: 0;
-  color: var(--ink);
+  color: var(--muted);
   background: transparent;
-  text-align: left;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
 
-.flight-passenger-toggle:hover {
+.flight-type-tab:hover {
   color: var(--brand);
-}
-
-.flight-passenger-toggle .expand-indicator {
-  display: grid;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  border: 1px solid var(--brand-line);
-  border-radius: 50%;
-  color: var(--brand);
-  font-size: 14px;
-  line-height: 1;
-}
-
-.flight-passenger-details-row > td {
-  padding: 0 !important;
-  border-top: 0 !important;
-}
-
-.flight-passenger-detail-grid {
-  margin: 0 10px 12px;
-}
-
-@media (max-width: 1100px) {
-  .table-wrap.flight-details-table tbody {
-    gap: 0;
-  }
-
-  .table-wrap.flight-details-table tbody tr.flight-passenger-row {
-    margin-bottom: 10px;
-  }
-
-  .table-wrap.flight-details-table tbody tr.flight-passenger-details-row {
-    overflow: visible;
-    margin-top: -10px;
-    margin-bottom: 10px;
-    border: 0;
-    background: transparent;
-  }
-
-  .table-wrap.flight-details-table tr.flight-passenger-details-row > td {
-    display: block;
-    padding: 0 !important;
-    border: 0;
-  }
-
-  .table-wrap.flight-details-table .flight-passenger-detail-grid {
-    margin: 0 8px;
-    padding: 10px;
-  }
-}
-
-.flight-empty {
-  padding: 36px 20px;
-  text-align: center;
-  border: 1px dashed var(--brand-line);
-  border-radius: 12px;
   background: #fcfaf8;
 }
 
-.flight-empty strong {
+.flight-type-tab.active {
+  border-color: var(--brand-line);
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.flight-type-tab small {
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: inherit;
+  background: #0000000a;
+  font-size: 10px;
+}
+
+.flight-date-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: stretch;
+  gap: 14px;
+}
+
+.flight-date-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.flight-date-card:hover {
+  border-color: var(--brand-line);
+  box-shadow: 0 7px 20px #39220d0d;
+  transform: translateY(-1px);
+}
+
+.flight-date-label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.flight-date-range {
+  display: block;
+  margin-top: 7px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.flight-date-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.flight-date-footer > span:last-child {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.flight-date-footer b {
+  margin-left: 4px;
+  font-size: 14px;
+}
+
+.flight-no-groups {
+  grid-column: 1 / -1;
+  padding: 36px 20px;
+  border: 1px dashed var(--brand-line);
+  border-radius: 12px;
+  background: #fcfaf8;
+  text-align: center;
+}
+
+.flight-no-groups strong {
   color: var(--ink);
 }
 
-.flight-empty p {
+.flight-no-groups p {
   margin-top: 7px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
+}
+
+.flight-management-header {
+  padding-bottom: 0;
+}
+
+.flight-management-header .details-page-heading {
+  margin-top: 20px;
+}
+
+@media (max-width: 650px) {
+  .flight-section-heading {
+    align-items: flex-start;
+  }
+
+  .flight-type-tabs {
+    gap: 4px;
+  }
+
+  .flight-type-tab {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+    font-size: 10px;
+  }
+
+  .flight-date-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .registration-operations {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .registration-detail-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .registration-detail-toolbar-actions {
+    justify-content: space-between;
+  }
+
+  .registration-identity-card {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 18px 16px 18px 22px;
+  }
+
+  .registration-identity-main {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .registration-initials {
+    width: 46px;
+    height: 46px;
+    font-size: 17px;
+  }
+
+  .registration-info-grid {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+
+  .registration-operation-actions > button {
+    flex: 1;
+  }
 }
 
 @media (max-width: 1100px) {
+  .registration-info-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+  }
+
   .registration-heading {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1479,8 +1861,8 @@ h2 {
   }
 
   .registration-info-grid {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    padding: 10px;
+    grid-template-columns: 1fr;
+    padding: 12px;
   }
 
   main > header {
@@ -1617,16 +1999,6 @@ h2 {
     content: none;
   }
 
-  .flight-summary {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto 18px;
-    gap: 10px;
-    padding: 13px 12px;
-  }
-
-  .flight-summary > span > strong {
-    font-size: 13px;
-  }
-
   .landing-header {
     height: 82px;
     padding: 4px 18px;
@@ -1747,21 +2119,31 @@ h2 {
     overflow-wrap: anywhere;
   }
 
-  .flight-summary {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+}
+
+@media print {
+  .sidebar,
+  main > header,
+  .registration-detail-toolbar,
+  .registration-operations,
+  .notice {
+    display: none !important;
   }
 
-  .flight-passengers {
-    grid-column: 1 / 3;
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
-    text-align: left;
+  .registration-details-page {
+    max-width: none;
+    padding: 0 !important;
   }
 
-  .flight-summary > b {
-    grid-column: 3;
-    grid-row: 1 / 3;
+  .registration-identity-card,
+  .registration-info-grid,
+  .registration-info {
+    box-shadow: none;
+  }
+
+  .registration-info-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: #fff;
   }
 }
 

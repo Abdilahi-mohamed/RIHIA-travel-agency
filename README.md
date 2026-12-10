@@ -9,6 +9,8 @@ RIHLA Travel Agency is a shared travel registration workspace for the Hargeisa a
 3. Run `npm install --prefix frontend` and `npm install --prefix backend`.
 4. Run `npm run dev:full` from the project root for the Vite frontend and Express API together.
 
+Use `backend/.env.example` and `frontend/.env.example` as templates. Never commit real `.env` files or MongoDB credentials.
+
 The frontend is available at `http://localhost:5173` and the API at `http://localhost:5000`.
 
 On first startup, the backend seeds the configured Hargeisa and Jidda manager accounts if their usernames do not already exist. Passwords are stored as bcrypt hashes and never returned by the API.
@@ -22,6 +24,14 @@ Each of `/api/cumrah`, `/api/hajj`, and `/api/visitors` supports `GET`, `POST`, 
 `GET /api/flights` returns separate groups per registration type and matching Go Date/Back Date, sorted by Go Date descending, including each group’s passenger count and passenger records. The manager profile image uses `PUT /api/manager/profile` with a multipart `profile` file field.
 
 `npm run build` type-checks and builds the frontend. `npm --prefix backend run check` validates backend syntax.
+
+## Online deployment
+
+1. Rotate the exposed MongoDB Atlas database password and create a replacement database user.
+2. Allow the hosting provider's network IPs in MongoDB Atlas, or temporarily configure Atlas Network Access to `0.0.0.0/0` only if the database deployment is protected and monitored.
+3. In Render, create the API service from `render.yaml`. Set `MONGODB_URI`, `CORS_ORIGINS`, and the Hargeisa/Jidda manager credentials in the Render dashboard.
+4. Deploy `frontend/` to Vercel. Set `VITE_API_URL` to the deployed Render API URL plus `/api`, for example `https://cabiir-api.onrender.com/api`.
+5. Set `CORS_ORIGINS` to the exact Vercel frontend URL, for example `https://cabiir.vercel.app`, and redeploy the API.
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
