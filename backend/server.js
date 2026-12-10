@@ -29,13 +29,15 @@ const uploads = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
 const passportUploads = process.env.PASSPORT_UPLOAD_DIR || path.join(__dirname, 'private', 'passport-scans');
 fs.mkdirSync(uploads, { recursive: true });
 fs.mkdirSync(passportUploads, { recursive: true });
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || corsOrigins.includes(origin)) return callback(null, true);
-    callback(new Error('This origin is not allowed by CORS.'));
-  },
-  credentials: true
-}));
+if (process.env.NODE_ENV !== 'production') {
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (!origin || corsOrigins.includes(origin)) return callback(null, true);
+      callback(new Error('This origin is not allowed by CORS.'));
+    },
+    credentials: true
+  }));
+}
 app.use(express.json({ limit: '100kb' }));
 app.use('/uploads', express.static(uploads));
 
@@ -180,6 +182,16 @@ app.put('/api/manager/profile', requireAuth, upload.single('profile'), async (re
 app.patch('/api/manager/account', requireAuth, async (req, res, next) => { try { const fullName = String(req.body.fullName || '').trim(); const username = String(req.body.username || '').trim().toLowerCase(); if (!fullName || username.length < 3) return res.status(400).json({ message: 'Full name and a valid username are required.' }); const user = await User.findByIdAndUpdate(req.user._id, { fullName, username }, { new: true, runValidators: true }).select('-passwordHash'); res.json(publicUser(user)); } catch (error) { error.status = error.code === 11000 ? 409 : 400; error.message = error.code === 11000 ? 'That username is already in use.' : error.message; next(error); } });
 app.get('/api/manager/logo', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { if (!req.user.logoImage) return res.status(404).end(); res.sendFile(req.user.logoImage); } catch (error) { next(error); } });
 app.put('/api/manager/logo', requireAuth, requireBranch('hargeisa'), upload.single('logo'), async (req, res, next) => { try { if (!req.file) return res.status(400).json({ message: 'A valid image is required' }); await User.findByIdAndUpdate(req.user._id, { logoImage: req.file.path }); res.json({ message: 'Dashboard logo updated.' }); } catch (error) { next(error); } });
+const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(frontendDist));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
+    res.sendFile(path.join(frontendDist, 'index.html'), error => {
+      if (error) next(error);
+    });
+  });
+}
 app.use((error, _, res, __) => {
   const status = error.status || (error instanceof multer.MulterError ? error.code === 'LIMIT_FILE_SIZE' ? 413 : 400 : 500);
   res.status(status).json({ message: error.name === 'ValidationError' ? 'Please complete all required fields.' : error.message || 'Server error' });
@@ -200,6 +212,10 @@ async function seedManagers() {
 async function connectDatabase() {
   if (!process.env.MONGODB_URI) {
     console.error('MONGODB_URI is required.');
+    process.exit(1);
+  }
+  if (process.env.NODE_ENV === 'production' && (!process.env.HARGEISA_PASSWORD || !process.env.JIDDA_PASSWORD)) {
+    console.error('HARGEISA_PASSWORD and JIDDA_PASSWORD are required in production.');
     process.exit(1);
   }
   while (true) {
