@@ -19,7 +19,7 @@ if (!JWT_SECRET) {
   console.error('JWT_SECRET is required in production.');
   process.exit(1);
 }
-const corsOrigins = String(process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
+const corsOrigins = String(process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173,https://www.rihlatravel.me')
   .split(',')
   .map(origin => origin.trim())
   .filter(Boolean);
@@ -29,15 +29,13 @@ const uploads = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
 const passportUploads = process.env.PASSPORT_UPLOAD_DIR || path.join(__dirname, 'private', 'passport-scans');
 fs.mkdirSync(uploads, { recursive: true });
 fs.mkdirSync(passportUploads, { recursive: true });
-if (process.env.NODE_ENV !== 'production') {
-  app.use(cors({
-    origin: (origin, callback) => {
-      if (!origin || corsOrigins.includes(origin)) return callback(null, true);
-      callback(new Error('This origin is not allowed by CORS.'));
-    },
-    credentials: true
-  }));
-}
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || corsOrigins.includes(origin)) return callback(null, true);
+    callback(new Error('This origin is not allowed by CORS.'));
+  },
+  credentials: true
+}));
 app.use(express.json({ limit: '100kb' }));
 app.use('/uploads', express.static(uploads));
 

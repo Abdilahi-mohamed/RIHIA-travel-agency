@@ -33,7 +33,7 @@ Each of `/api/cumrah`, `/api/hajj`, and `/api/visitors` supports `GET`, `POST`, 
 4. Allow the hosting provider's network IPs in MongoDB Atlas. If the provider uses dynamic outbound IPs, configure Atlas Network Access accordingly and use a strong database user password.
 5. Deploy. The persistent disk stores uploaded profile images and private passport scans across service restarts.
 
-The Render URL serves the app and API from the same origin; no separate Vercel deployment or `VITE_API_URL` is needed for production.
+For a Vercel frontend and Render API, `frontend/.env.production` sets `VITE_API_URL` to the Render service URL followed by `/api`; if `VITE_API_URL` is set in Vercel, make sure it has the same value and redeploy the frontend. Set `CORS_ORIGINS` on Render to the exact frontend origin (for example, `https://www.rihlatravel.me`, without a trailing slash), then redeploy the API. The Render Blueprint allows `https://www.rihlatravel.me` by default. If the frontend and API are deployed together on Render, no separate `VITE_API_URL` is needed.
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
