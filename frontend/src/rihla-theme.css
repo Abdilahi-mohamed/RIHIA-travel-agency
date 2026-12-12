@@ -599,6 +599,12 @@ h2 {
   color: var(--muted);
 }
 
+.form-password-note {
+  margin: -10px 0 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .form-grid input,
 .form-grid select,
 .auth-card input,
