@@ -17,7 +17,7 @@ On first startup, the backend seeds the configured Hargeisa and Jidda manager ac
 
 To create or reset the Hargeisa manager in the MongoDB database configured by `backend/.env`, set `HARGEISA_USERNAME` and `HARGEISA_PASSWORD`, then run `npm --prefix backend run create:hargeisa-manager`. If the account exists by username or configured Hargeisa email, the script updates that Hargeisa account; it refuses to overwrite an account from another branch.
 
-The API starts even when MongoDB is temporarily unavailable and retries the database connection every five seconds. Database-dependent API requests return `503` until MongoDB is available. The **Register user** action on the login page requires Hargeisa manager credentials and creates a Hargeisa account. From **Create Users** in the Hargeisa dashboard, managers can create either Hargeisa or Jidda accounts. New users sign in through the existing login form with their own username.
+The API starts even when MongoDB is temporarily unavailable and retries the database connection every five seconds. Database-dependent API requests return `503` until MongoDB is available. Only the superadmin dashboard can access user management and create Hargeisa or Jidda accounts; the Hargeisa dashboard does not show the Users navigation item. The API also enforces this role restriction for user creation, listing, updates, deletion, and restoring deleted user accounts. New users sign in through the existing login form with their own username.
 
 ## Available API routes
 
