@@ -78,7 +78,7 @@ const removePassportScan = async scan => {
     if (error.code !== 'ENOENT') console.error('Could not remove passport scan:', error.message);
   }
 };
-const publicUser = user => ({ id: user._id, fullName: user.fullName, email: user.email, username: user.username, branch: user.branch, profileImage: Boolean(user.profileImage), logoImage: Boolean(user.logoImage), createdAt: user.createdAt });
+const publicUser = user => ({ id: user._id, fullName: user.fullName, email: user.email, username: user.username, branch: user.branch, role: user.role || 'manager', profileImage: Boolean(user.profileImage), logoImage: Boolean(user.logoImage), createdAt: user.createdAt });
 const publicDeleted = item => { const data = item.toObject ? item.toObject() : item; if (data.recordType === 'user' && data.record) { const { passwordHash, ...safeRecord } = data.record; data.record = safeRecord; } return data; };
 const tokenFor = user => jwt.sign({ id: user._id.toString(), branch: user.branch, username: user.username }, JWT_SECRET, { expiresIn: '8h' });
 const requireAuth = async (req, res, next) => { try { const header = req.headers.authorization || ''; if (!header.startsWith('Bearer ')) return res.status(401).json({ message: 'Authentication required.' }); const payload = jwt.verify(header.slice(7), JWT_SECRET); const user = await User.findById(payload.id); if (!user) return res.status(401).json({ message: 'Session is no longer valid.' }); req.user = user; next(); } catch { res.status(401).json({ message: 'Authentication required.' }); } };
@@ -166,9 +166,9 @@ app.get('/api/flights', requireAuth, async (_, res, next) => {
 app.patch('/api/:type/:id/payment', requireAuth, async (req, res, next) => { try { const Model = models[req.params.type]; if (!Model) return res.status(404).json({ message: 'Registration type not found' }); const data = await Model.findByIdAndUpdate(req.params.id, { paid: Boolean(req.body.paid) }, { new: true, runValidators: true }); if (!data) return res.status(404).json({ message: 'Record not found' }); res.json(data); } catch (error) { next(error); } });
 app.get('/api/overview', requireAuth, async (_, res, next) => { try { const grouped = await Promise.all(Object.entries(models).map(async ([type, Model]) => { const [summary] = await Model.aggregate([{ $group: { _id: null, count: { $sum: 1 }, money: { $sum: '$moneyAmount' }, paid: { $sum: { $cond: ['$paid', '$moneyAmount', 0] } } } }]); return { type, count: summary?.count || 0, money: summary?.money || 0, paid: summary?.paid || 0 }; })); const totals = grouped.reduce((result, item) => ({ count: result.count + item.count, money: result.money + item.money, paid: result.paid + item.paid }), { count: 0, money: 0, paid: 0 }); res.json({ byType: grouped, total: totals.count, totalMoney: totals.money, totalPaid: totals.paid, totalUnpaid: totals.money - totals.paid }); } catch (error) { next(error); } });
 app.get('/api/users', requireAuth, requireBranch('hargeisa'), async (_, res, next) => { try { res.json(await User.find().select('-passwordHash').sort({ createdAt: -1 })); } catch (error) { next(error); } });
-app.put('/api/users/:id', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { const data = await User.findByIdAndUpdate(req.params.id, { fullName: String(req.body.fullName || '').trim(), username: String(req.body.username || '').trim().toLowerCase() }, { new: true, runValidators: true }).select('-passwordHash'); if (!data) return res.status(404).json({ message: 'User not found' }); res.json(data); } catch (error) { error.status = error.code === 11000 ? 409 : 400; error.message = error.code === 11000 ? 'That username is already in use.' : error.message; next(error); } });
-app.patch('/api/users/:id/password', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { if (!req.body.password || req.body.password !== req.body.confirmPassword) return res.status(400).json({ message: 'Passwords must match.' }); const data = await User.findByIdAndUpdate(req.params.id, { passwordHash: await bcrypt.hash(String(req.body.password), 12) }, { new: true }).select('-passwordHash'); if (!data) return res.status(404).json({ message: 'User not found' }); res.json(data); } catch (error) { next(error); } });
-app.delete('/api/users/:id', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { if (req.params.id === req.user._id.toString()) return res.status(400).json({ message: 'You cannot delete your own account.' }); const data = await User.findById(req.params.id); if (!data) return res.status(404).json({ message: 'User not found' }); await DeletedRecord.create({ originalId: data._id, recordType: 'user', record: data.toObject(), deletedBy: { id: req.user._id, fullName: req.user.fullName, username: req.user.username } }); await data.deleteOne(); res.status(204).end(); } catch (error) { next(error); } });
+app.put('/api/users/:id', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { const fullName = String(req.body.fullName || '').trim(); const username = String(req.body.username || '').trim().toLowerCase(); const email = String(req.body.email || '').trim().toLowerCase(); if (!fullName || !email || username.length < 3) return res.status(400).json({ message: 'Full name, email, and a valid username are required.' }); const existing = await User.findById(req.params.id); if (!existing) return res.status(404).json({ message: 'User not found' }); if (existing.role === 'superadmin' && req.user.role !== 'superadmin') return res.status(403).json({ message: 'Only the superadmin can update this account.' }); const data = await User.findByIdAndUpdate(req.params.id, { fullName, email, username }, { new: true, runValidators: true }).select('-passwordHash'); res.json(publicUser(data)); } catch (error) { error.status = error.code === 11000 ? 409 : 400; error.message = error.code === 11000 ? 'That username or email is already in use.' : error.message; next(error); } });
+app.patch('/api/users/:id/password', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { const password = String(req.body.password || ''); if (password.length < 6 || password !== req.body.confirmPassword) return res.status(400).json({ message: 'Passwords must match and contain at least 6 characters.' }); const existing = await User.findById(req.params.id); if (!existing) return res.status(404).json({ message: 'User not found' }); if (existing.role === 'superadmin' && req.user.role !== 'superadmin') return res.status(403).json({ message: 'Only the superadmin can change this account password.' }); const data = await User.findByIdAndUpdate(req.params.id, { passwordHash: await bcrypt.hash(password, 12) }, { new: true }).select('-passwordHash'); res.json(publicUser(data)); } catch (error) { next(error); } });
+app.delete('/api/users/:id', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { if (req.params.id === req.user._id.toString()) return res.status(400).json({ message: 'You cannot delete your own account.' }); const data = await User.findById(req.params.id); if (!data) return res.status(404).json({ message: 'User not found' }); if (data.role === 'superadmin' && req.user.role !== 'superadmin') return res.status(403).json({ message: 'Only the superadmin can delete this account.' }); await DeletedRecord.create({ originalId: data._id, recordType: 'user', record: data.toObject(), deletedBy: { id: req.user._id, fullName: req.user.fullName, username: req.user.username } }); await data.deleteOne(); res.status(204).end(); } catch (error) { next(error); } });
 app.get('/api/recycle-bin', requireAuth, async (_, res, next) => { try { res.json((await DeletedRecord.find().sort({ deletedAt: -1 })).map(publicDeleted)); } catch (error) { next(error); } });
 app.get('/api/recycle-bin/:id', requireAuth, async (req, res, next) => { try { const record = await DeletedRecord.findById(req.params.id); if (!record) return res.status(404).json({ message: 'Deleted record not found' }); res.json(publicDeleted(record)); } catch (error) { next(error); } });
 app.post('/api/recycle-bin/:id/restore', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { const deleted = await DeletedRecord.findById(req.params.id); if (!deleted) return res.status(404).json({ message: 'Deleted record not found' }); if (deleted.recordType === 'user') { const restoredUser = await User.create({ ...deleted.record, _id: deleted.originalId }); await deleted.deleteOne(); return res.json(publicUser(restoredUser)); } const Model = models[deleted.recordType]; const { _id, __v, ...record } = deleted.record; const restored = await Model.create({ ...record, _id: deleted.originalId }); await deleted.deleteOne(); res.json(restored); } catch (error) { error.status = 400; next(error); } });
@@ -176,7 +176,7 @@ app.delete('/api/recycle-bin/:id', requireAuth, async (req, res, next) => { try 
 
 app.get('/api/manager/profile', requireAuth, async (req, res, next) => { try { if (!req.user.profileImage) return res.status(404).end(); res.sendFile(req.user.profileImage); } catch (error) { next(error); } });
 app.put('/api/manager/profile', requireAuth, upload.single('profile'), async (req, res, next) => { try { if (!req.file) return res.status(400).json({ message: 'A valid image is required' }); await User.findByIdAndUpdate(req.user._id, { profileImage: req.file.path }); res.json({ message: 'Profile image updated.' }); } catch (error) { next(error); } });
-app.patch('/api/manager/account', requireAuth, async (req, res, next) => { try { const fullName = String(req.body.fullName || '').trim(); const username = String(req.body.username || '').trim().toLowerCase(); if (!fullName || username.length < 3) return res.status(400).json({ message: 'Full name and a valid username are required.' }); const user = await User.findByIdAndUpdate(req.user._id, { fullName, username }, { new: true, runValidators: true }).select('-passwordHash'); res.json(publicUser(user)); } catch (error) { error.status = error.code === 11000 ? 409 : 400; error.message = error.code === 11000 ? 'That username is already in use.' : error.message; next(error); } });
+app.patch('/api/manager/account', requireAuth, async (req, res, next) => { try { const fullName = String(req.body.fullName || '').trim(); const username = String(req.body.username || '').trim().toLowerCase(); const email = String(req.body.email || '').trim().toLowerCase(); if (!fullName || !email || username.length < 3) return res.status(400).json({ message: 'Full name, email, and a valid username are required.' }); const user = await User.findByIdAndUpdate(req.user._id, { fullName, username, email }, { new: true, runValidators: true }).select('-passwordHash'); res.json(publicUser(user)); } catch (error) { error.status = error.code === 11000 ? 409 : 400; error.message = error.code === 11000 ? 'That username or email is already in use.' : error.message; next(error); } });
 app.get('/api/manager/logo', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { if (!req.user.logoImage) return res.status(404).end(); res.sendFile(req.user.logoImage); } catch (error) { next(error); } });
 app.put('/api/manager/logo', requireAuth, requireBranch('hargeisa'), upload.single('logo'), async (req, res, next) => { try { if (!req.file) return res.status(400).json({ message: 'A valid image is required' }); await User.findByIdAndUpdate(req.user._id, { logoImage: req.file.path }); res.json({ message: 'Dashboard logo updated.' }); } catch (error) { next(error); } });
 const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
@@ -206,19 +206,51 @@ async function seedManagers() {
     }
   }
 }
+async function seedSuperadmin() {
+  const password = process.env.SUPERADMIN_PASSWORD;
+  if (!password) return;
+  const username = String(process.env.SUPERADMIN_USERNAME || 'rihlasuperadmin').trim().toLowerCase();
+  const email = String(process.env.SUPERADMIN_EMAIL || 'rihlasuperadmin@cabiir.local').trim().toLowerCase();
+  if (username.length < 3 || !email || password.length < 6) {
+    throw new Error('Superadmin username, email, and a password of at least 6 characters are required.');
+  }
+  const admins = await User.find({ role: 'superadmin' }).select('_id');
+  if (admins.length > 1) throw new Error('Multiple superadmin accounts exist; resolve the duplicate accounts before startup.');
+  if (admins.length === 1) return;
+  const [usernameOwner, emailOwner] = await Promise.all([
+    User.findOne({ username }),
+    User.findOne({ email })
+  ]);
+  if (usernameOwner && emailOwner && !usernameOwner._id.equals(emailOwner._id)) {
+    throw new Error('The configured superadmin username and email belong to different accounts.');
+  }
+  const existing = usernameOwner || emailOwner;
+  if (existing && existing.role !== 'superadmin') {
+    throw new Error('The configured superadmin username or email already belongs to a non-superadmin account.');
+  }
+  await User.create({
+    fullName: 'RIHLA Super Admin',
+    email,
+    username,
+    passwordHash: await bcrypt.hash(password, 12),
+    branch: 'hargeisa',
+    role: 'superadmin'
+  });
+}
 async function connectDatabase() {
   if (!process.env.MONGODB_URI) {
     console.error('MONGODB_URI is required.');
     process.exit(1);
   }
-  if (process.env.NODE_ENV === 'production' && (!process.env.HARGEISA_PASSWORD || !process.env.JIDDA_PASSWORD)) {
-    console.error('HARGEISA_PASSWORD and JIDDA_PASSWORD are required in production.');
+  if (process.env.NODE_ENV === 'production' && (!process.env.HARGEISA_PASSWORD || !process.env.JIDDA_PASSWORD || !process.env.SUPERADMIN_PASSWORD)) {
+    console.error('HARGEISA_PASSWORD, JIDDA_PASSWORD, and SUPERADMIN_PASSWORD are required in production.');
     process.exit(1);
   }
   while (true) {
     try {
       await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
       await seedManagers();
+      await seedSuperadmin();
       console.log('MongoDB connected; manager accounts ready.');
       return;
     } catch (error) {

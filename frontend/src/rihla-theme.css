@@ -121,6 +121,7 @@ select:focus-visible {
 }
 
 .manager strong,
+.manager-account-button,
 .sidebar button {
   color: var(--ink);
 }
@@ -131,7 +132,8 @@ select:focus-visible {
   opacity: 1;
 }
 
-.manager strong:hover {
+.manager strong:hover,
+.manager-account-button:hover {
   color: var(--brand);
 }
 
@@ -140,6 +142,28 @@ select:focus-visible {
   cursor: pointer;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.manager-account-button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.manager > div > small {
+  display: block;
+  margin-top: 3px;
+  color: #bde9e5;
+  font-size: 9px;
 }
 
 .upload {
