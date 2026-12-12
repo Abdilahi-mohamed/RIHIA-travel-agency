@@ -9,7 +9,7 @@ import './rihla-theme.css'
 type RegistrationType = 'cumrah' | 'hajj' | 'visitors'
 type View = 'overview' | RegistrationType | 'registration-detail' | 'flights' | 'flight-manage' | 'recycle' | 'users' | 'edit-user' | 'edit-account' | 'change-user-password' | `new-${RegistrationType}` | 'new-user'
 type PassportScan = { filename: string; originalName: string; mimetype: string }
-type Registration = { _id: string; fullName: string; phone: string; passportNumber: string; date: string; goDate: string; backDate: string; hotel?: string; places?: string; reference: string; moneyAmount: number; paid: boolean; passportScan?: PassportScan; createdAt?: string }
+type Registration = { _id: string; fullName: string; phone?: string; passportNumber: string; date: string; goDate: string; backDate: string; hotel?: string; places?: string; reference: string; moneyAmount: number; paid: boolean; passportScan?: PassportScan; createdAt?: string }
 type FlightGroup = { type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'fullName' | 'phone' | 'passportNumber' | 'date' | 'goDate' | 'backDate' | 'hotel' | 'places' | 'reference' | 'moneyAmount' | 'paid' | 'passportScan'> & { type: RegistrationType })[] }
 type DeletedRecord = { _id: string; originalId: string; recordType: RegistrationType | 'user'; record: Registration & Partial<AuthUser>; deletedAt: string; deletedBy?: { fullName?: string; username?: string } }
 type AuthUser = { id: string; fullName: string; email?: string; username: string; branch: 'hargeisa' | 'jidda'; role?: 'manager' | 'superadmin'; profileImage: boolean; logoImage?: boolean; createdAt?: string }
@@ -217,7 +217,7 @@ function App() {
         <button className={view === 'overview' ? 'active' : ''} onClick={() => { setView('overview'); setMobileNav(false) }}><SidebarIcon name="overview" />Overview</button>
         {navItems.map(item => <button key={item} className={view === item ? 'active' : ''} onClick={() => { setView(item); setMobileNav(false) }}><SidebarIcon name={item} />{labels[item]} Registrations</button>)}
         <button className={view === 'flights' || view === 'flight-manage' ? 'active' : ''} onClick={() => { setView('flights'); setMobileNav(false) }}><span className="sidebar-icon sidebar-flight-icon" aria-hidden="true">✈</span>Flights</button>
-        {dashboard === 'hargeisa' && <button className={view === 'users' ? 'active' : ''} onClick={() => { setView('users'); setMobileNav(false) }}><SidebarIcon name="users" />Create Users</button>}
+        {authUser.role === 'superadmin' && <button className={view === 'users' ? 'active' : ''} onClick={() => { setView('users'); setMobileNav(false) }}><SidebarIcon name="users" />Users</button>}
       </nav>
       <div className="sidebar-footer"><button className={view === 'recycle' ? 'active' : ''} onClick={() => { setView('recycle'); setMobileNav(false) }}><SidebarIcon name="recycle" />Recycle Bin</button><button onClick={logout}><SidebarIcon name="logout" />Log out</button><small><img className="sidebar-footer-logo" src={logo || BRAND_LOGO} alt="" />© 2026 RIHLA Travel Agency</small></div>
     </aside>
@@ -382,7 +382,7 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
         </div>
         <div className="form-grid">
           {field('fullName', 'Full name')}
-          {field('phone', 'Phone number', true, 'tel')}
+          {field('phone', 'Phone number', false, 'tel')}
           {field('passportNumber', 'Passport number')}
           {field('date', 'Registration date', true, 'date')}
           {field('goDate', 'Go date', true, 'date')}
@@ -405,7 +405,7 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
 }
 function UserForm({ form, setForm, submit }: { form: UserFormData; setForm: (form: UserFormData) => void; submit: (event: FormEvent) => void }) {
   const field = (name: keyof UserFormData, label: string, type = 'text') => <label><span>{label}</span><input required type={type} minLength={name === 'username' ? 3 : name === 'password' || name === 'confirmPassword' ? 6 : undefined} value={form[name]} onChange={event => setForm({ ...form, [name]: event.target.value })} /></label>
-  return <section className="content form-page"><form onSubmit={submit}><div className="form-heading"><div><span className="eyebrow">Hargeisa access</span><h2>Create a user</h2><p>Only Hargeisa managers can create Hargeisa or Jidda accounts.</p></div><span className="form-badge">Hargeisa admin</span></div><div className="form-grid">{field('fullName', 'Full name')}{field('email', 'Email', 'email')}{field('username', 'Username')}{field('password', 'Password', 'password')}{field('confirmPassword', 'Confirm password', 'password')}<label><span>Dashboard branch</span><select required value={form.branch} onChange={event => setForm({ ...form, branch: event.target.value === 'jidda' ? 'jidda' : 'hargeisa' })}><option value="hargeisa">Hargeisa</option><option value="jidda">Jidda</option></select></label></div><div className="form-actions"><button className="primary" type="submit">Create user <span>→</span></button></div></form></section>
+  return <section className="content form-page"><form onSubmit={submit}><div className="form-heading"><div><span className="eyebrow">Superadmin access</span><h2>Create a user</h2><p>Only the superadmin can create Hargeisa or Jidda accounts.</p></div><span className="form-badge">Superadmin</span></div><div className="form-grid">{field('fullName', 'Full name')}{field('email', 'Email', 'email')}{field('username', 'Username')}{field('password', 'Password', 'password')}{field('confirmPassword', 'Confirm password', 'password')}<label><span>Dashboard branch</span><select required value={form.branch} onChange={event => setForm({ ...form, branch: event.target.value === 'jidda' ? 'jidda' : 'hargeisa' })}><option value="hargeisa">Hargeisa</option><option value="jidda">Jidda</option></select></label></div><div className="form-actions"><button className="primary" type="submit">Create user <span>→</span></button></div></form></section>
 }
 function UserDetailsFormPage({ title, form, setForm, submit, onCancel, allowPasswordChange = false }: { title: string; form: UserDetailsForm; setForm: (form: UserDetailsForm) => void; submit: (event: FormEvent) => void; onCancel: () => void; allowPasswordChange?: boolean }) {
   const [showPassword, setShowPassword] = useState(false)
@@ -421,7 +421,7 @@ function RegistrationTable({ type, records, openForm, openDetails, remove, dashb
   const normalizedSearch = search.trim().toLowerCase()
   const filteredRecords = records.filter(record =>
     !normalizedSearch || [record.fullName, record.phone, record.passportNumber]
-      .some(value => value.toLowerCase().includes(normalizedSearch))
+      .some(value => (value || '').toLowerCase().includes(normalizedSearch))
   )
 
   return (
@@ -447,7 +447,7 @@ function RegistrationTable({ type, records, openForm, openDetails, remove, dashb
               <td data-label="Passport Number">{record.passportNumber}</td>
               <td data-label="Go Date">{formatDate(record.goDate)}</td>
               <td data-label="Back Date">{formatDate(record.backDate)}</td>
-              <td data-label="Phone">{record.phone}</td>
+              <td data-label="Phone">{record.phone || '—'}</td>
               <td data-label="Actions"><button className="action" onClick={event => { event.stopPropagation(); openForm(type, record) }}>Edit</button><button className="action danger" onClick={event => { event.stopPropagation(); remove(type, record._id) }}>Delete</button></td>
             </tr>) : <tr><td colSpan={6} className="empty">{records.length ? 'No matching registrations.' : 'No registrations yet.'}</td></tr>}
           </tbody>
@@ -487,7 +487,7 @@ function RegistrationDetailsPage({ type, record, onBack, backLabel, onUpdate, on
         <span className="registration-type-badge"><span />{labels[type]}</span>
       </div>
       <div className="registration-info-grid">
-        {item('Phone', record.phone, 'phone')}
+        {item('Phone', record.phone || '—', 'phone')}
         {item('Passport number', record.passportNumber, 'passport')}
         {item('Registration date', formatDate(record.date), 'calendar')}
         {item('Go date · Departure', formatDate(record.goDate), 'departure')}
