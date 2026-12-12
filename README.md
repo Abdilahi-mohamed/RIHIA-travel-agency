@@ -5,7 +5,7 @@ RIHLA Travel Agency is a shared travel registration workspace for the Hargeisa a
 ## Setup
 
 1. Set `MONGODB_URI` in `backend/.env` to your MongoDB connection string. For a local MongoDB server, use `mongodb://127.0.0.1:27017/safa-travel-agency` and make sure the MongoDB service is running. On Windows, start it from an elevated PowerShell with `Start-Service MongoDB`.
-2. Set `JWT_SECRET` and separate Hargeisa/Jidda usernames and passwords in `backend/.env`.
+2. Set `JWT_SECRET` and separate Hargeisa/Jidda manager credentials in `backend/.env`. Configure `SUPERADMIN_PASSWORD` and (optionally) `SUPERADMIN_EMAIL` for the additional admin dashboard account; its username defaults to `rihlasuperadmin`.
 3. Run `npm install --prefix frontend` and `npm install --prefix backend`.
 4. Run `npm run dev:full` from the project root for the Vite frontend and Express API together.
 
@@ -13,7 +13,7 @@ Use `backend/.env.example` and `frontend/.env.example` as templates. Never commi
 
 The frontend is available at `http://localhost:5173` and the API at `http://localhost:5000`.
 
-On first startup, the backend seeds the configured Hargeisa and Jidda manager accounts if their usernames do not already exist. Passwords are stored as bcrypt hashes and never returned by the API.
+On first startup, the backend seeds the configured Hargeisa and Jidda manager accounts if their usernames do not already exist. When `SUPERADMIN_PASSWORD` is configured, it creates the `rihlasuperadmin` account if it does not already exist, with the Hargeisa dashboard's shared records and management tools. The admin role is separate from the Hargeisa manager account, and the Hargeisa and Jidda dashboards remain unchanged. Passwords are stored as bcrypt hashes and never returned by the API. In production, set `SUPERADMIN_PASSWORD` as a secret environment variable.
 
 To create or reset the Hargeisa manager in the MongoDB database configured by `backend/.env`, set `HARGEISA_USERNAME` and `HARGEISA_PASSWORD`, then run `npm --prefix backend run create:hargeisa-manager`. If the account exists by username or configured Hargeisa email, the script updates that Hargeisa account; it refuses to overwrite an account from another branch.
 
@@ -31,7 +31,7 @@ Each of `/api/cumrah`, `/api/hajj`, and `/api/visitors` supports `GET`, `POST`, 
 
 1. Rotate the exposed MongoDB Atlas database password and create a replacement database user.
 2. Push this repository to GitHub and create a Render Blueprint using `render.yaml`. The single web service builds and serves both frontend and API.
-3. Enter the new `MONGODB_URI` and strong Hargeisa/Jidda manager credentials when Render prompts for the `sync: false` values. Render generates `JWT_SECRET`.
+3. Enter the new `MONGODB_URI`, strong Hargeisa/Jidda manager credentials, and the superadmin email/password when Render prompts for the `sync: false` values. Render generates `JWT_SECRET`.
 4. Allow the hosting provider's network IPs in MongoDB Atlas. If the provider uses dynamic outbound IPs, configure Atlas Network Access accordingly and use a strong database user password.
 5. Deploy. The persistent disk stores uploaded profile images and private passport scans across service restarts.
 

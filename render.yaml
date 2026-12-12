@@ -24,6 +24,12 @@ services:
         value: jidda
       - key: JIDDA_PASSWORD
         sync: false
+      - key: SUPERADMIN_USERNAME
+        value: rihlasuperadmin
+      - key: SUPERADMIN_PASSWORD
+        sync: false
+      - key: SUPERADMIN_EMAIL
+        sync: false
       - key: UPLOAD_DIR
         value: /var/data/uploads
       - key: PASSPORT_UPLOAD_DIR
