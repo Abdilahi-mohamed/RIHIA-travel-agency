@@ -49,13 +49,46 @@ const passportUpload = multer({ storage: multer.memoryStorage(), limits: { fileS
   error.status = 400;
   cb(error);
 } });
-const registrationSchema = new mongoose.Schema({ fullName: { type: String, required: true, trim: true, maxlength: 100 }, phone: { type: String, trim: true, maxlength: 30 }, passportNumber: { type: String, required: true, trim: true, maxlength: 40 }, date: { type: String, required: true }, goDate: { type: String, required: true }, backDate: { type: String, required: true }, hotel: { type: String, trim: true, maxlength: 120 }, places: { type: String, trim: true, maxlength: 500 }, reference: { type: String, default: '—', trim: true, maxlength: 80 }, moneyAmount: { type: Number, default: 0, min: 0 }, paid: { type: Boolean, default: false }, passportScan: { filename: String, originalName: String, mimetype: String } }, { timestamps: true });
+const registrationSchema = new mongoose.Schema({ registrationNumber: { type: Number, min: 1, unique: true, sparse: true }, fullName: { type: String, required: true, trim: true, maxlength: 100 }, phone: { type: String, trim: true, maxlength: 30 }, passportNumber: { type: String, required: true, trim: true, maxlength: 40 }, date: { type: String, required: true }, goDate: { type: String, required: true }, backDate: { type: String, required: true }, hotel: { type: String, trim: true, maxlength: 120 }, places: { type: String, trim: true, maxlength: 500 }, reference: { type: String, default: '—', trim: true, maxlength: 80 }, moneyAmount: { type: Number, default: 0, min: 0 }, paid: { type: Boolean, default: false }, passportScan: { filename: String, originalName: String, mimetype: String } }, { timestamps: true });
+const registrationCounterSchema = new mongoose.Schema({ _id: String, sequence: { type: Number, required: true } }, { versionKey: false });
+const RegistrationCounter = mongoose.model('RegistrationCounter', registrationCounterSchema, 'registrationCounters');
 const deletedSchema = new mongoose.Schema({ originalId: { type: mongoose.Schema.Types.ObjectId, required: true }, recordType: { type: String, enum: ['cumrah', 'hajj', 'visitors', 'user'], required: true }, record: { type: mongoose.Schema.Types.Mixed, required: true }, deletedBy: { id: mongoose.Schema.Types.ObjectId, fullName: String, username: String }, deletedAt: { type: Date, default: Date.now } }, { timestamps: true });
 const models = { cumrah: mongoose.model('CumrahRegistration', registrationSchema, 'cumrahRegistrations'), hajj: mongoose.model('HajjRegistration', registrationSchema, 'hajjRegistrations'), visitors: mongoose.model('VisitorRegistration', registrationSchema, 'visitorRegistrations') };
 const DeletedRecord = mongoose.model('DeletedRecord', deletedSchema, 'deletedRecords');
 const User = require('./models/user');
 const optionalRegistrationFields = ['phone', 'hotel'];
 const cleanPayload = body => { const allowed = ['fullName', 'phone', 'passportNumber', 'date', 'goDate', 'backDate', 'hotel', 'places', 'reference']; const payload = Object.fromEntries(allowed.filter(key => body[key] !== undefined && !(optionalRegistrationFields.includes(key) && !String(body[key]).trim())).map(key => [key, String(body[key]).trim()])); if (body.moneyAmount !== undefined) payload.moneyAmount = Number(body.moneyAmount); if (body.paid !== undefined) payload.paid = body.paid === true || body.paid === 'true'; return payload; };
+const nextRegistrationNumber = async () => {
+  const counter = await RegistrationCounter.findOneAndUpdate(
+    { _id: 'registrations' },
+    { $inc: { sequence: 1 } },
+    { new: true, upsert: true }
+  );
+  return counter.sequence;
+};
+const initializeRegistrationNumbers = async () => {
+  const records = (await Promise.all(Object.entries(models).map(async ([type, Model]) =>
+    (await Model.find().select('_id registrationNumber createdAt').lean()).map(record => ({ ...record, type }))
+  ))).flat();
+  records.sort((left, right) =>
+    new Date(left.createdAt || 0).getTime() - new Date(right.createdAt || 0).getTime() ||
+    String(left._id).localeCompare(String(right._id))
+  );
+  const maxExistingNumber = records.reduce((max, record) => Math.max(max, record.registrationNumber || 0), 0);
+  await RegistrationCounter.findOneAndUpdate(
+    { _id: 'registrations' },
+    { $max: { sequence: maxExistingNumber } },
+    { upsert: true }
+  );
+  for (const record of records) {
+    if (record.registrationNumber) continue;
+    const registrationNumber = await nextRegistrationNumber();
+    await models[record.type].updateOne(
+      { _id: record._id, $or: [{ registrationNumber: { $exists: false } }, { registrationNumber: null }] },
+      { $set: { registrationNumber } }
+    );
+  }
+};
 const savePassportScan = async file => {
   if (!file) return undefined;
   const extension = path.extname(file.originalname).toLowerCase();
@@ -86,8 +119,9 @@ const requireAuth = async (req, res, next) => { try { const header = req.headers
 const requireBranch = branch => (req, res, next) => { if (req.user.branch !== branch) return res.status(403).json({ message: `This account cannot access the ${branch} dashboard.` }); next(); };
 const requireSuperadmin = (req, res, next) => { if (req.user.role !== 'superadmin') return res.status(403).json({ message: 'Only the superadmin can manage user accounts.' }); next(); };
 
-app.get('/api/health', (_, res) => { const connected = mongoose.connection.readyState === 1; res.status(connected ? 200 : 503).json({ status: connected ? 'ok' : 'unavailable', database: connected ? 'connected' : 'disconnected' }); });
-app.use('/api', (req, res, next) => { if (mongoose.connection.readyState !== 1) return res.status(503).json({ message: 'Database is unavailable. The server will retry its connection.' }); next(); });
+let databaseReady = false;
+app.get('/api/health', (_, res) => { const connected = mongoose.connection.readyState === 1 && databaseReady; res.status(connected ? 200 : 503).json({ status: connected ? 'ok' : 'unavailable', database: connected ? 'connected' : 'disconnected' }); });
+app.use('/api', (req, res, next) => { if (mongoose.connection.readyState !== 1) return res.status(503).json({ message: 'Database is unavailable. The server will retry its connection.' }); if (!databaseReady) return res.status(503).json({ message: 'Database is initializing. Please try again shortly.' }); next(); });
 
 app.post('/api/auth/login', async (req, res, next) => { try { const username = String(req.body.username || '').trim().toLowerCase(); const password = String(req.body.password || ''); const user = await User.findOne({ username }); if (!user || !(await bcrypt.compare(password, user.passwordHash))) return res.status(401).json({ message: 'Username or password is incorrect.' }); res.json({ token: tokenFor(user), user: publicUser(user) }); } catch (error) { next(error); } });
 app.post('/api/auth/register', requireAuth, requireSuperadmin, async (req, res, next) => { try { const { fullName, email, username, password, confirmPassword, branch } = req.body; if (!fullName || !email || !username || !password || password !== confirmPassword || !['hargeisa', 'jidda'].includes(branch)) return res.status(400).json({ message: 'Complete all fields and select a valid branch.' }); const normalizedEmail = String(email).trim().toLowerCase(); const normalizedUsername = String(username).trim().toLowerCase(); const passwordHash = await bcrypt.hash(password, 12); const user = await User.create({ fullName: String(fullName).trim(), email: normalizedEmail, username: normalizedUsername, passwordHash, branch }); res.status(201).json({ user: publicUser(user), message: 'Account created. You can now log in.' }); } catch (error) { error.status = error.code === 11000 ? 409 : 400; error.message = error.code === 11000 ? 'That username or email is already in use.' : error.message; next(error); } });
@@ -101,6 +135,7 @@ const addRegistrationRoutes = type => { const Model = models[type];
     try {
       passportScan = await savePassportScan(req.file);
       const payload = cleanPayload(req.body);
+      payload.registrationNumber = await nextRegistrationNumber();
       if (passportScan) payload.passportScan = passportScan;
       res.status(201).json(await Model.create(payload));
     } catch (error) {
@@ -153,7 +188,7 @@ app.get('/api/flights', requireAuth, async (_, res, next) => {
   try {
     const records = await Promise.all(Object.entries(models).map(async ([type, Model]) => {
       const passengers = await Model.find({ goDate: { $exists: true, $ne: '' }, backDate: { $exists: true, $ne: '' } })
-        .select('fullName phone passportNumber date goDate backDate hotel places reference moneyAmount paid passportScan')
+        .select('registrationNumber fullName phone passportNumber date goDate backDate hotel places reference moneyAmount paid passportScan')
         .lean();
       return passengers.map(passenger => ({ ...passenger, type }));
     }));
@@ -177,7 +212,7 @@ app.patch('/api/users/:id/password', requireAuth, requireSuperadmin, async (req,
 app.delete('/api/users/:id', requireAuth, requireSuperadmin, async (req, res, next) => { try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid user ID.' }); if (req.params.id === req.user._id.toString()) return res.status(400).json({ message: 'You cannot delete your own account.' }); const data = await User.findById(req.params.id); if (!data) return res.status(404).json({ message: 'User not found' }); if (data.role === 'superadmin') return res.status(400).json({ message: 'Superadmin accounts cannot be deleted here.' }); await DeletedRecord.create({ originalId: data._id, recordType: 'user', record: data.toObject(), deletedBy: { id: req.user._id, fullName: req.user.fullName, username: req.user.username } }); await data.deleteOne(); res.status(204).end(); } catch (error) { next(error); } });
 app.get('/api/recycle-bin', requireAuth, async (req, res, next) => { try { const records = (await DeletedRecord.find().sort({ deletedAt: -1 })).map(publicDeleted); res.json(req.user.role === 'superadmin' ? records : records.filter(record => record.recordType !== 'user')); } catch (error) { next(error); } });
 app.get('/api/recycle-bin/:id', requireAuth, async (req, res, next) => { try { const record = await DeletedRecord.findById(req.params.id); if (!record) return res.status(404).json({ message: 'Deleted record not found' }); if (record.recordType === 'user' && req.user.role !== 'superadmin') return res.status(404).json({ message: 'Deleted record not found' }); res.json(publicDeleted(record)); } catch (error) { next(error); } });
-app.post('/api/recycle-bin/:id/restore', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { const deleted = await DeletedRecord.findById(req.params.id); if (!deleted) return res.status(404).json({ message: 'Deleted record not found' }); if (deleted.recordType === 'user' && req.user.role !== 'superadmin') return res.status(403).json({ message: 'Only the superadmin can restore user accounts.' }); if (deleted.recordType === 'user') { const restoredUser = await User.create({ ...deleted.record, _id: deleted.originalId }); await deleted.deleteOne(); return res.json(publicUser(restoredUser)); } const Model = models[deleted.recordType]; const { _id, __v, ...record } = deleted.record; const restored = await Model.create({ ...record, _id: deleted.originalId }); await deleted.deleteOne(); res.json(restored); } catch (error) { error.status = 400; next(error); } });
+app.post('/api/recycle-bin/:id/restore', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { const deleted = await DeletedRecord.findById(req.params.id); if (!deleted) return res.status(404).json({ message: 'Deleted record not found' }); if (deleted.recordType === 'user' && req.user.role !== 'superadmin') return res.status(403).json({ message: 'Only the superadmin can restore user accounts.' }); if (deleted.recordType === 'user') { const restoredUser = await User.create({ ...deleted.record, _id: deleted.originalId }); await deleted.deleteOne(); return res.json(publicUser(restoredUser)); } const Model = models[deleted.recordType]; const { _id, __v, ...record } = deleted.record; if (!record.registrationNumber) record.registrationNumber = await nextRegistrationNumber(); const restored = await Model.create({ ...record, _id: deleted.originalId }); await deleted.deleteOne(); res.json(restored); } catch (error) { error.status = 400; next(error); } });
 app.delete('/api/recycle-bin/:id', requireAuth, async (req, res, next) => { try { const deleted = await DeletedRecord.findById(req.params.id); if (!deleted) return res.status(404).json({ message: 'Deleted record not found' }); if (deleted.recordType === 'user' && req.user.role !== 'superadmin') return res.status(403).json({ message: 'Only the superadmin can permanently delete user accounts.' }); await deleted.deleteOne(); await removePassportScan(deleted.record?.passportScan); res.status(204).end(); } catch (error) { next(error); } });
 
 app.get('/api/manager/profile', requireAuth, async (req, res, next) => { try { if (!req.user.profileImage) return res.status(404).end(); res.sendFile(req.user.profileImage); } catch (error) { next(error); } });
@@ -269,6 +304,8 @@ async function connectDatabase() {
       await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
       await seedManagers();
       await seedSuperadmin();
+      await initializeRegistrationNumbers();
+      databaseReady = true;
       console.log('MongoDB connected; manager accounts ready.');
       return;
     } catch (error) {

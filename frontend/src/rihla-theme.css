@@ -624,6 +624,12 @@ h2 {
   border-color: var(--brand);
 }
 
+.form-grid .registration-number-field input {
+  color: var(--muted);
+  background: #f8f6f2;
+  font-weight: 700;
+}
+
 .form-actions {
   border-top-color: var(--line);
 }
@@ -1117,6 +1123,53 @@ h2 {
 
 .paid-checkbox {
   accent-color: var(--brand);
+}
+
+.form-grid .payment-status-control {
+  align-content: start;
+}
+
+.form-grid .payment-status-toggle {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid;
+  border-radius: 8px;
+}
+
+.form-grid .payment-status-toggle input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.form-grid .payment-status-toggle strong {
+  font-size: 13px;
+}
+
+.payment-status-control.paid .payment-status-toggle {
+  border-color: #bce6cf;
+  color: #137347;
+  background: #effaf3;
+}
+
+.payment-status-control.paid .paid-checkbox {
+  accent-color: #16834f;
+}
+
+.payment-status-control.unpaid .payment-status-toggle {
+  border-color: #f0c4c4;
+  color: #b42323;
+  background: #fff1f1;
+}
+
+.payment-status-control.unpaid .paid-checkbox {
+  accent-color: #c83d3d;
 }
 
 .empty {
