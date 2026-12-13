@@ -49,12 +49,13 @@ const passportUpload = multer({ storage: multer.memoryStorage(), limits: { fileS
   error.status = 400;
   cb(error);
 } });
-const registrationSchema = new mongoose.Schema({ fullName: { type: String, required: true, trim: true, maxlength: 100 }, phone: { type: String, trim: true, maxlength: 30, default: '' }, passportNumber: { type: String, required: true, trim: true, maxlength: 40 }, date: { type: String, required: true }, goDate: { type: String, required: true }, backDate: { type: String, required: true }, hotel: { type: String, trim: true, maxlength: 120 }, places: { type: String, trim: true, maxlength: 500 }, reference: { type: String, default: '—', trim: true, maxlength: 80 }, moneyAmount: { type: Number, default: 0, min: 0 }, paid: { type: Boolean, default: false }, passportScan: { filename: String, originalName: String, mimetype: String } }, { timestamps: true });
+const registrationSchema = new mongoose.Schema({ fullName: { type: String, required: true, trim: true, maxlength: 100 }, phone: { type: String, trim: true, maxlength: 30 }, passportNumber: { type: String, required: true, trim: true, maxlength: 40 }, date: { type: String, required: true }, goDate: { type: String, required: true }, backDate: { type: String, required: true }, hotel: { type: String, trim: true, maxlength: 120 }, places: { type: String, trim: true, maxlength: 500 }, reference: { type: String, default: '—', trim: true, maxlength: 80 }, moneyAmount: { type: Number, default: 0, min: 0 }, paid: { type: Boolean, default: false }, passportScan: { filename: String, originalName: String, mimetype: String } }, { timestamps: true });
 const deletedSchema = new mongoose.Schema({ originalId: { type: mongoose.Schema.Types.ObjectId, required: true }, recordType: { type: String, enum: ['cumrah', 'hajj', 'visitors', 'user'], required: true }, record: { type: mongoose.Schema.Types.Mixed, required: true }, deletedBy: { id: mongoose.Schema.Types.ObjectId, fullName: String, username: String }, deletedAt: { type: Date, default: Date.now } }, { timestamps: true });
 const models = { cumrah: mongoose.model('CumrahRegistration', registrationSchema, 'cumrahRegistrations'), hajj: mongoose.model('HajjRegistration', registrationSchema, 'hajjRegistrations'), visitors: mongoose.model('VisitorRegistration', registrationSchema, 'visitorRegistrations') };
 const DeletedRecord = mongoose.model('DeletedRecord', deletedSchema, 'deletedRecords');
 const User = require('./models/user');
-const cleanPayload = body => { const allowed = ['fullName', 'phone', 'passportNumber', 'date', 'goDate', 'backDate', 'hotel', 'places', 'reference']; const payload = Object.fromEntries(allowed.filter(key => body[key] !== undefined).map(key => [key, String(body[key]).trim()])); if (body.moneyAmount !== undefined) payload.moneyAmount = Number(body.moneyAmount); if (body.paid !== undefined) payload.paid = body.paid === true || body.paid === 'true'; return payload; };
+const optionalRegistrationFields = ['phone', 'hotel'];
+const cleanPayload = body => { const allowed = ['fullName', 'phone', 'passportNumber', 'date', 'goDate', 'backDate', 'hotel', 'places', 'reference']; const payload = Object.fromEntries(allowed.filter(key => body[key] !== undefined && !(optionalRegistrationFields.includes(key) && !String(body[key]).trim())).map(key => [key, String(body[key]).trim()])); if (body.moneyAmount !== undefined) payload.moneyAmount = Number(body.moneyAmount); if (body.paid !== undefined) payload.paid = body.paid === true || body.paid === 'true'; return payload; };
 const savePassportScan = async file => {
   if (!file) return undefined;
   const extension = path.extname(file.originalname).toLowerCase();
@@ -118,7 +119,11 @@ const addRegistrationRoutes = type => { const Model = models[type];
       passportScan = await savePassportScan(req.file);
       const payload = cleanPayload(req.body);
       if (passportScan) payload.passportScan = passportScan;
-      const data = await Model.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
+      const unset = Object.fromEntries(optionalRegistrationFields
+        .filter(key => Object.prototype.hasOwnProperty.call(req.body, key) && !String(req.body[key]).trim())
+        .map(key => [key, 1]));
+      const update = Object.keys(unset).length ? { $set: payload, $unset: unset } : payload;
+      const data = await Model.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
       if (passportScan) await removePassportScan(existing.passportScan);
       res.json(data);
     } catch (error) {
