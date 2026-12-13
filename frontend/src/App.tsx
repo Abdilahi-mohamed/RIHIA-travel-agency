@@ -77,8 +77,14 @@ function App() {
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     const type = view.replace('new-', '') as RegistrationType
-    const { places, ...common } = form
-    const payload = { ...common, ...(type === 'visitors' ? { places } : {}), moneyAmount: Number(form.moneyAmount) }
+    const { places, phone, hotel, ...common } = form
+    const payload = {
+      ...common,
+      ...(phone.trim() || editing ? { phone } : {}),
+      ...(hotel.trim() || editing ? { hotel } : {}),
+      ...(type === 'visitors' ? { places } : {}),
+      moneyAmount: Number(form.moneyAmount)
+    }
     const body: FormData | string = passportFile ? new FormData() : JSON.stringify(payload)
     if (body instanceof FormData && passportFile) {
       Object.entries(payload).forEach(([key, value]) => body.append(key, String(value)))
@@ -391,7 +397,13 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
           {field('hotel', 'Hotel', false)}
           {field('reference', 'Reference')}
           {field('moneyAmount', 'Money amount (USD)', true, 'number')}
-          {editing && <label><span>Payment status</span><select value={form.paid ? 'paid' : 'unpaid'} onChange={event => setForm({ ...form, paid: event.target.value === 'paid' })}><option value="unpaid">Unpaid</option><option value="paid">Paid</option></select></label>}
+          <label className={`payment-status-control ${form.paid ? 'paid' : 'unpaid'}`}>
+            <span>Payment status</span>
+            <span className="payment-status-toggle">
+              <input className="paid-checkbox" type="checkbox" checked={form.paid} aria-label="Mark registration as paid" onChange={event => setForm({ ...form, paid: event.target.checked })} />
+              <strong>{form.paid ? 'Paid' : 'Unpaid'}</strong>
+            </span>
+          </label>
           <div className="passport-upload">
             <label htmlFor="passport-scan"><span>Passport Scan <i>Optional · PDF, JPG, JPEG, PNG · up to 5 MB</i></span><input id="passport-scan" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setPassportFile(event.target.files?.[0] || null)} /></label>
             {passportFile && <small>Selected: {passportFile.name}</small>}
@@ -440,16 +452,17 @@ function RegistrationTable({ type, records, openForm, openDetails, remove, dashb
       </div>
       <div className="table-wrap">
         <table className="registration-table">
-          <thead><tr><th>Customer</th><th>Passport Number</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Actions</th></tr></thead>
+          <thead><tr><th>No.</th><th>Customer</th><th>Passport Number</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Actions</th></tr></thead>
           <tbody>
-            {filteredRecords.length ? filteredRecords.map(record => <tr className="registration-row registration-row-clickable" key={record._id} onClick={() => openDetails(type, record)}>
+            {filteredRecords.length ? filteredRecords.map((record, index) => <tr className="registration-row registration-row-clickable" key={record._id} onClick={() => openDetails(type, record)}>
+              <td data-label="No.">{index + 1}</td>
               <td data-label="Customer"><button className="customer-open" onClick={event => { event.stopPropagation(); openDetails(type, record) }}>{record.fullName}</button></td>
               <td data-label="Passport Number">{record.passportNumber}</td>
               <td data-label="Go Date">{formatDate(record.goDate)}</td>
               <td data-label="Back Date">{formatDate(record.backDate)}</td>
               <td data-label="Phone">{record.phone || '—'}</td>
               <td data-label="Actions"><button className="action" onClick={event => { event.stopPropagation(); openForm(type, record) }}>Edit</button><button className="action danger" onClick={event => { event.stopPropagation(); remove(type, record._id) }}>Delete</button></td>
-            </tr>) : <tr><td colSpan={6} className="empty">{records.length ? 'No matching registrations.' : 'No registrations yet.'}</td></tr>}
+            </tr>) : <tr><td colSpan={7} className="empty">{records.length ? 'No matching registrations.' : 'No registrations yet.'}</td></tr>}
           </tbody>
         </table>
       </div>
