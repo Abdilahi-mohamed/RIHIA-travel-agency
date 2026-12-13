@@ -9,8 +9,8 @@ import './rihla-theme.css'
 type RegistrationType = 'cumrah' | 'hajj' | 'visitors'
 type View = 'overview' | RegistrationType | 'registration-detail' | 'flights' | 'flight-manage' | 'recycle' | 'users' | 'edit-user' | 'edit-account' | 'change-user-password' | `new-${RegistrationType}` | 'new-user'
 type PassportScan = { filename: string; originalName: string; mimetype: string }
-type Registration = { _id: string; fullName: string; phone?: string; passportNumber: string; date: string; goDate: string; backDate: string; hotel?: string; places?: string; reference: string; moneyAmount: number; paid: boolean; passportScan?: PassportScan; createdAt?: string }
-type FlightGroup = { type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'fullName' | 'phone' | 'passportNumber' | 'date' | 'goDate' | 'backDate' | 'hotel' | 'places' | 'reference' | 'moneyAmount' | 'paid' | 'passportScan'> & { type: RegistrationType })[] }
+type Registration = { _id: string; registrationNumber?: number; fullName: string; phone?: string; passportNumber: string; date: string; goDate: string; backDate: string; hotel?: string; places?: string; reference: string; moneyAmount: number; paid: boolean; passportScan?: PassportScan; createdAt?: string }
+type FlightGroup = { type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'registrationNumber' | 'fullName' | 'phone' | 'passportNumber' | 'date' | 'goDate' | 'backDate' | 'hotel' | 'places' | 'reference' | 'moneyAmount' | 'paid' | 'passportScan'> & { type: RegistrationType })[] }
 type DeletedRecord = { _id: string; originalId: string; recordType: RegistrationType | 'user'; record: Registration & Partial<AuthUser>; deletedAt: string; deletedBy?: { fullName?: string; username?: string } }
 type AuthUser = { id: string; fullName: string; email?: string; username: string; branch: 'hargeisa' | 'jidda'; role?: 'manager' | 'superadmin'; profileImage: boolean; logoImage?: boolean; createdAt?: string }
 type Stats = { byType: { type: RegistrationType; count: number; money: number; paid: number }[]; total: number; totalMoney: number; totalPaid: number; totalUnpaid: number }
@@ -95,8 +95,9 @@ function App() {
       headers: passportFile ? headers() : { ...headers(), 'Content-Type': 'application/json' },
       body
     })
+    const savedRecord = await response.json().catch(() => ({}))
     if (response.ok) {
-      setNotice(editing ? 'Record updated.' : 'Registration saved.')
+      setNotice(`${editing ? 'Record updated' : 'Registration saved'}${savedRecord.registrationNumber ? ` · ID #${savedRecord.registrationNumber}` : ''}.`)
       setEditing(null)
       setPassportFile(null)
       const returnView = formReturnView
@@ -109,8 +110,7 @@ function App() {
         if (!matchingGroup && returnView === 'flight-manage') setView('flights')
       }
     } else {
-      const data = await response.json().catch(() => ({}))
-      setNotice(data.message || 'Could not save this registration.')
+      setNotice(savedRecord.message || 'Could not save this registration.')
     }
   }
   const remove = async (type: RegistrationType, id: string): Promise<boolean> => {
@@ -387,6 +387,10 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
           <span className="form-badge">{labels[type]}</span>
         </div>
         <div className="form-grid">
+          <label className="registration-number-field">
+            <span>ID number <i>{editing ? 'System assigned' : 'Assigned automatically on save'}</i></span>
+            <input readOnly value={editing?.registrationNumber ?? 'Assigned on save'} />
+          </label>
           {field('fullName', 'Full name')}
           {field('phone', 'Phone number', false, 'tel')}
           {field('passportNumber', 'Passport number')}
@@ -434,7 +438,7 @@ function RegistrationTable({ type, records, openForm, openDetails, remove, dashb
   const filteredRecords = records.filter(record =>
     !normalizedSearch || [record.fullName, record.phone, record.passportNumber]
       .some(value => (value || '').toLowerCase().includes(normalizedSearch))
-  )
+  ).sort((left, right) => (left.registrationNumber ?? Number.MAX_SAFE_INTEGER) - (right.registrationNumber ?? Number.MAX_SAFE_INTEGER))
 
   return (
     <section className="content">
@@ -452,10 +456,10 @@ function RegistrationTable({ type, records, openForm, openDetails, remove, dashb
       </div>
       <div className="table-wrap">
         <table className="registration-table">
-          <thead><tr><th>No.</th><th>Customer</th><th>Passport Number</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Actions</th></tr></thead>
+          <thead><tr><th>ID Number</th><th>Customer</th><th>Passport Number</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Actions</th></tr></thead>
           <tbody>
-            {filteredRecords.length ? filteredRecords.map((record, index) => <tr className="registration-row registration-row-clickable" key={record._id} onClick={() => openDetails(type, record)}>
-              <td data-label="No.">{index + 1}</td>
+            {filteredRecords.length ? filteredRecords.map(record => <tr className="registration-row registration-row-clickable" key={record._id} onClick={() => openDetails(type, record)}>
+              <td data-label="ID Number">{record.registrationNumber ?? '—'}</td>
               <td data-label="Customer"><button className="customer-open" onClick={event => { event.stopPropagation(); openDetails(type, record) }}>{record.fullName}</button></td>
               <td data-label="Passport Number">{record.passportNumber}</td>
               <td data-label="Go Date">{formatDate(record.goDate)}</td>
@@ -483,7 +487,7 @@ function RegistrationDetailsPage({ type, record, onBack, backLabel, onUpdate, on
       <div className="registration-detail-toolbar">
         <button className="secondary details-back" onClick={onBack}>← Back to {backLabel || `${labels[type]} registrations`}</button>
         <div className="registration-detail-toolbar-actions">
-          <span className="registration-record-id">ID #{record._id.slice(-8).toUpperCase()}</span>
+          <span className="registration-record-id">ID #{record.registrationNumber ?? '—'}</span>
           <button className="registration-print-button" onClick={() => window.print()}><RegistrationDetailIcon name="print" /><span>Print Voucher</span></button>
         </div>
       </div>
