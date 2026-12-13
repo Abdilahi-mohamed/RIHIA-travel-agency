@@ -456,10 +456,10 @@ function RegistrationTable({ type, records, openForm, openDetails, remove, dashb
       </div>
       <div className="table-wrap">
         <table className="registration-table">
-          <thead><tr><th>ID Number</th><th>Customer</th><th>Passport Number</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Actions</th></tr></thead>
+          <thead><tr><th>ID</th><th>Customer</th><th>Passport Number</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Actions</th></tr></thead>
           <tbody>
             {filteredRecords.length ? filteredRecords.map(record => <tr className="registration-row registration-row-clickable" key={record._id} onClick={() => openDetails(type, record)}>
-              <td data-label="ID Number">{record.registrationNumber ?? '—'}</td>
+              <td data-label="ID">{record.registrationNumber ?? '—'}</td>
               <td data-label="Customer"><button className="customer-open" onClick={event => { event.stopPropagation(); openDetails(type, record) }}>{record.fullName}</button></td>
               <td data-label="Passport Number">{record.passportNumber}</td>
               <td data-label="Go Date">{formatDate(record.goDate)}</td>

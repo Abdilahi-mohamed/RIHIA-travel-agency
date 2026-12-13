@@ -754,7 +754,7 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.registration-table th:nth-child(1) { width: 14%; }
+.registration-table th:nth-child(1) { width: 6%; }
 .registration-table th:nth-child(2) { width: 11%; }
 .registration-table th:nth-child(3) { width: 9%; }
 .registration-table th:nth-child(4),
