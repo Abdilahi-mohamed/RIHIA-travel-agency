@@ -456,17 +456,16 @@ function RegistrationTable({ type, records, openForm, openDetails, remove, dashb
       </div>
       <div className="table-wrap">
         <table className="registration-table">
-          <thead><tr><th>ID Number</th><th>Customer</th><th>Passport Number</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Customer</th><th>Passport Number</th><th>Go Date</th><th>Back Date</th><th>Phone</th><th>Actions</th></tr></thead>
           <tbody>
             {filteredRecords.length ? filteredRecords.map(record => <tr className="registration-row registration-row-clickable" key={record._id} onClick={() => openDetails(type, record)}>
-              <td data-label="ID Number">{record.registrationNumber ?? '—'}</td>
-              <td data-label="Customer"><button className="customer-open" onClick={event => { event.stopPropagation(); openDetails(type, record) }}>{record.fullName}</button></td>
+              <td data-label="Customer"><button className="customer-open" title={record.fullName} onClick={event => { event.stopPropagation(); openDetails(type, record) }}>{record.fullName}</button></td>
               <td data-label="Passport Number">{record.passportNumber}</td>
               <td data-label="Go Date">{formatDate(record.goDate)}</td>
               <td data-label="Back Date">{formatDate(record.backDate)}</td>
               <td data-label="Phone">{record.phone || '—'}</td>
               <td data-label="Actions"><button className="action" onClick={event => { event.stopPropagation(); openForm(type, record) }}>Edit</button><button className="action danger" onClick={event => { event.stopPropagation(); remove(type, record._id) }}>Delete</button></td>
-            </tr>) : <tr><td colSpan={7} className="empty">{records.length ? 'No matching registrations.' : 'No registrations yet.'}</td></tr>}
+            </tr>) : <tr><td colSpan={6} className="empty">{records.length ? 'No matching registrations.' : 'No registrations yet.'}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -19,7 +19,7 @@ if (!JWT_SECRET) {
   console.error('JWT_SECRET is required in production.');
   process.exit(1);
 }
-const corsOrigins = String(process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173,https://www.rihlatravel.me')
+const corsOrigins = String(process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173,https://rihlatravel.me,https://www.rihlatravel.me')
   .split(',')
   .map(origin => origin.trim())
   .filter(Boolean);

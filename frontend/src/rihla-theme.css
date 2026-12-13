@@ -754,16 +754,12 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.registration-table th:nth-child(1) { width: 14%; }
-.registration-table th:nth-child(2) { width: 11%; }
-.registration-table th:nth-child(3) { width: 9%; }
+.registration-table th:nth-child(1) { width: 20%; }
+.registration-table th:nth-child(2) { width: 18%; }
+.registration-table th:nth-child(3),
 .registration-table th:nth-child(4),
-.registration-table th:nth-child(5) { width: 8.5%; }
-.registration-table th:nth-child(6) { width: 10%; }
-.registration-table th:nth-child(7) { width: 9%; }
-.registration-table th:nth-child(8) { width: 9%; }
-.registration-table th:nth-child(9) { width: 5%; }
-.registration-table th:nth-child(10) { width: 16%; }
+.registration-table th:nth-child(5) { width: 14%; }
+.registration-table th:nth-child(6) { width: 20%; }
 
 .registration-table td[data-label="Actions"] {
   white-space: nowrap;
@@ -788,6 +784,10 @@ h2 {
 }
 
 .customer-open {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
   padding: 0;
   border: 0;
   color: var(--ink);
@@ -795,6 +795,8 @@ h2 {
   text-align: left;
   font-size: inherit;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
 }
 
