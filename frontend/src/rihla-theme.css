@@ -746,7 +746,7 @@ h2 {
 .table-wrap .registration-table {
   width: 100%;
   min-width: 0;
-  table-layout: fixed;
+  table-layout: auto;
 }
 
 .registration-table th,
@@ -754,12 +754,17 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-.registration-table th:nth-child(1) { width: 20%; }
-.registration-table th:nth-child(2) { width: 18%; }
-.registration-table th:nth-child(3),
+.registration-table th:nth-child(1) { width: 1%; white-space: nowrap; padding-right: 4px; padding-left: 4px; }
+.registration-table th:nth-child(2) { width: 20%; }
+.registration-table th:nth-child(3) { width: 18%; }
 .registration-table th:nth-child(4),
 .registration-table th:nth-child(5) { width: 14%; }
-.registration-table th:nth-child(6) { width: 20%; }
+.registration-table th:nth-child(6) { width: 14%; }
+.registration-table th:nth-child(7) { width: 19%; }
+
+.registration-table td[data-label="ID Number"] {
+  white-space: nowrap;
+}
 
 .registration-table td[data-label="Actions"] {
   white-space: nowrap;
