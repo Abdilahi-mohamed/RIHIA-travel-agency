@@ -66,6 +66,12 @@ const nextRegistrationNumber = async () => {
   );
   return counter.sequence;
 };
+let registrationMutationQueue = Promise.resolve();
+const withRegistrationMutation = operation => {
+  const result = registrationMutationQueue.then(operation);
+  registrationMutationQueue = result.then(() => undefined, () => undefined);
+  return result;
+};
 const initializeRegistrationNumbers = async () => {
   const records = (await Promise.all(Object.entries(models).map(async ([type, Model]) =>
     (await Model.find().select('_id registrationNumber createdAt').lean()).map(record => ({ ...record, type }))
@@ -88,6 +94,29 @@ const initializeRegistrationNumbers = async () => {
       { $set: { registrationNumber } }
     );
   }
+};
+const compactRegistrationNumbers = async () => {
+  const records = (await Promise.all(Object.entries(models).map(async ([type, Model]) =>
+    (await Model.find().select('_id registrationNumber createdAt').lean()).map(record => ({ ...record, type }))
+  ))).flat();
+  records.sort((left, right) =>
+    (left.registrationNumber || Number.MAX_SAFE_INTEGER) - (right.registrationNumber || Number.MAX_SAFE_INTEGER) ||
+    new Date(left.createdAt || 0).getTime() - new Date(right.createdAt || 0).getTime() ||
+    String(left._id).localeCompare(String(right._id))
+  );
+  for (const [index, record] of records.entries()) {
+    const registrationNumber = index + 1;
+    if (record.registrationNumber === registrationNumber) continue;
+    await models[record.type].updateOne(
+      { _id: record._id },
+      { $set: { registrationNumber } }
+    );
+  }
+  await RegistrationCounter.findOneAndUpdate(
+    { _id: 'registrations' },
+    { $set: { sequence: records.length } },
+    { upsert: true }
+  );
 };
 const savePassportScan = async file => {
   if (!file) return undefined;
@@ -135,9 +164,19 @@ const addRegistrationRoutes = type => { const Model = models[type];
     try {
       passportScan = await savePassportScan(req.file);
       const payload = cleanPayload(req.body);
-      payload.registrationNumber = await nextRegistrationNumber();
       if (passportScan) payload.passportScan = passportScan;
-      res.status(201).json(await Model.create(payload));
+      const registration = new Model(payload);
+      await registration.validate();
+      const saved = await withRegistrationMutation(async () => {
+        registration.registrationNumber = await nextRegistrationNumber();
+        try {
+          return await registration.save();
+        } catch (error) {
+          await compactRegistrationNumbers();
+          throw error;
+        }
+      });
+      res.status(201).json(saved);
     } catch (error) {
       await removePassportScan(passportScan);
       error.status = error.status || 400;
@@ -181,7 +220,20 @@ const addRegistrationRoutes = type => { const Model = models[type];
       res.download(path.join(passportUploads, scan.filename), scan.originalName, error => { if (error) next(error); });
     } catch (error) { next(error); }
   });
-  app.delete(`/api/${type}/:id`, requireAuth, async (req, res, next) => { try { const data = await Model.findById(req.params.id); if (!data) return res.status(404).json({ message: 'Record not found' }); await DeletedRecord.create({ originalId: data._id, recordType: type, record: data.toObject(), deletedBy: { id: req.user._id, fullName: req.user.fullName, username: req.user.username } }); await data.deleteOne(); res.status(204).end(); } catch (error) { next(error); } });
+  app.delete(`/api/${type}/:id`, requireAuth, async (req, res, next) => {
+    try {
+      const deleted = await withRegistrationMutation(async () => {
+        const data = await Model.findById(req.params.id);
+        if (!data) return false;
+        await DeletedRecord.create({ originalId: data._id, recordType: type, record: data.toObject(), deletedBy: { id: req.user._id, fullName: req.user.fullName, username: req.user.username } });
+        await data.deleteOne();
+        await compactRegistrationNumbers();
+        return true;
+      });
+      if (!deleted) return res.status(404).json({ message: 'Record not found' });
+      res.status(204).end();
+    } catch (error) { next(error); }
+  });
 };
 Object.keys(models).forEach(addRegistrationRoutes);
 app.get('/api/flights', requireAuth, async (_, res, next) => {
@@ -212,7 +264,36 @@ app.patch('/api/users/:id/password', requireAuth, requireSuperadmin, async (req,
 app.delete('/api/users/:id', requireAuth, requireSuperadmin, async (req, res, next) => { try { if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: 'Invalid user ID.' }); if (req.params.id === req.user._id.toString()) return res.status(400).json({ message: 'You cannot delete your own account.' }); const data = await User.findById(req.params.id); if (!data) return res.status(404).json({ message: 'User not found' }); if (data.role === 'superadmin') return res.status(400).json({ message: 'Superadmin accounts cannot be deleted here.' }); await DeletedRecord.create({ originalId: data._id, recordType: 'user', record: data.toObject(), deletedBy: { id: req.user._id, fullName: req.user.fullName, username: req.user.username } }); await data.deleteOne(); res.status(204).end(); } catch (error) { next(error); } });
 app.get('/api/recycle-bin', requireAuth, async (req, res, next) => { try { const records = (await DeletedRecord.find().sort({ deletedAt: -1 })).map(publicDeleted); res.json(req.user.role === 'superadmin' ? records : records.filter(record => record.recordType !== 'user')); } catch (error) { next(error); } });
 app.get('/api/recycle-bin/:id', requireAuth, async (req, res, next) => { try { const record = await DeletedRecord.findById(req.params.id); if (!record) return res.status(404).json({ message: 'Deleted record not found' }); if (record.recordType === 'user' && req.user.role !== 'superadmin') return res.status(404).json({ message: 'Deleted record not found' }); res.json(publicDeleted(record)); } catch (error) { next(error); } });
-app.post('/api/recycle-bin/:id/restore', requireAuth, requireBranch('hargeisa'), async (req, res, next) => { try { const deleted = await DeletedRecord.findById(req.params.id); if (!deleted) return res.status(404).json({ message: 'Deleted record not found' }); if (deleted.recordType === 'user' && req.user.role !== 'superadmin') return res.status(403).json({ message: 'Only the superadmin can restore user accounts.' }); if (deleted.recordType === 'user') { const restoredUser = await User.create({ ...deleted.record, _id: deleted.originalId }); await deleted.deleteOne(); return res.json(publicUser(restoredUser)); } const Model = models[deleted.recordType]; const { _id, __v, ...record } = deleted.record; if (!record.registrationNumber) record.registrationNumber = await nextRegistrationNumber(); const restored = await Model.create({ ...record, _id: deleted.originalId }); await deleted.deleteOne(); res.json(restored); } catch (error) { error.status = 400; next(error); } });
+app.post('/api/recycle-bin/:id/restore', requireAuth, requireBranch('hargeisa'), async (req, res, next) => {
+  try {
+    const result = await withRegistrationMutation(async () => {
+      const deleted = await DeletedRecord.findById(req.params.id);
+      if (!deleted) return { status: 404, message: 'Deleted record not found' };
+      if (deleted.recordType === 'user' && req.user.role !== 'superadmin') return { status: 403, message: 'Only the superadmin can restore user accounts.' };
+      if (deleted.recordType === 'user') {
+        const restoredUser = await User.create({ ...deleted.record, _id: deleted.originalId });
+        await deleted.deleteOne();
+        return { data: publicUser(restoredUser) };
+      }
+
+      const Model = models[deleted.recordType];
+      const { _id, __v, ...record } = deleted.record;
+      const restored = new Model({ ...record, _id: deleted.originalId });
+      await restored.validate();
+      restored.registrationNumber = await nextRegistrationNumber();
+      try {
+        await restored.save();
+        await deleted.deleteOne();
+        return { data: restored };
+      } catch (error) {
+        await compactRegistrationNumbers();
+        throw error;
+      }
+    });
+    if (result.status) return res.status(result.status).json({ message: result.message });
+    res.json(result.data);
+  } catch (error) { error.status = 400; next(error); }
+});
 app.delete('/api/recycle-bin/:id', requireAuth, async (req, res, next) => { try { const deleted = await DeletedRecord.findById(req.params.id); if (!deleted) return res.status(404).json({ message: 'Deleted record not found' }); if (deleted.recordType === 'user' && req.user.role !== 'superadmin') return res.status(403).json({ message: 'Only the superadmin can permanently delete user accounts.' }); await deleted.deleteOne(); await removePassportScan(deleted.record?.passportScan); res.status(204).end(); } catch (error) { next(error); } });
 
 app.get('/api/manager/profile', requireAuth, async (req, res, next) => { try { if (!req.user.profileImage) return res.status(404).end(); res.sendFile(req.user.profileImage); } catch (error) { next(error); } });
@@ -310,6 +391,7 @@ async function connectDatabase() {
       await seedManagers();
       await seedSuperadmin();
       await initializeRegistrationNumbers();
+      await compactRegistrationNumbers();
       databaseReady = true;
       console.log('MongoDB connected; manager accounts ready.');
       return;
