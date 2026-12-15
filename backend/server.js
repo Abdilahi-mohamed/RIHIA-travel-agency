@@ -49,7 +49,7 @@ const passportUpload = multer({ storage: multer.memoryStorage(), limits: { fileS
   error.status = 400;
   cb(error);
 } });
-const registrationSchema = new mongoose.Schema({ registrationNumber: { type: Number, min: 1, unique: true, sparse: true }, fullName: { type: String, required: true, trim: true, maxlength: 100 }, phone: { type: String, trim: true, maxlength: 30 }, passportNumber: { type: String, required: true, trim: true, maxlength: 40 }, date: { type: String, required: true }, goDate: { type: String, required: true }, backDate: { type: String, required: true }, hotel: { type: String, trim: true, maxlength: 120 }, places: { type: String, trim: true, maxlength: 500 }, reference: { type: String, default: '—', trim: true, maxlength: 80 }, moneyAmount: { type: Number, default: 0, min: 0 }, paid: { type: Boolean, default: false }, passportScan: { filename: String, originalName: String, mimetype: String } }, { timestamps: true });
+const registrationSchema = new mongoose.Schema({ registrationNumber: { type: Number, min: 1, unique: true, sparse: true }, fullName: { type: String, required: true, trim: true, maxlength: 100 }, phone: { type: String, required: false, trim: true, maxlength: 30 }, passportNumber: { type: String, required: true, trim: true, maxlength: 40 }, date: { type: String, required: true }, goDate: { type: String, required: true }, backDate: { type: String, required: true }, hotel: { type: String, trim: true, maxlength: 120 }, places: { type: String, trim: true, maxlength: 500 }, reference: { type: String, default: '—', trim: true, maxlength: 80 }, moneyAmount: { type: Number, default: 0, min: 0 }, paid: { type: Boolean, default: false }, passportScan: { filename: String, originalName: String, mimetype: String } }, { timestamps: true });
 const registrationCounterSchema = new mongoose.Schema({ _id: String, sequence: { type: Number, required: true } }, { versionKey: false });
 const RegistrationCounter = mongoose.model('RegistrationCounter', registrationCounterSchema, 'registrationCounters');
 const deletedSchema = new mongoose.Schema({ originalId: { type: mongoose.Schema.Types.ObjectId, required: true }, recordType: { type: String, enum: ['cumrah', 'hajj', 'visitors', 'user'], required: true }, record: { type: mongoose.Schema.Types.Mixed, required: true }, deletedBy: { id: mongoose.Schema.Types.ObjectId, fullName: String, username: String }, deletedAt: { type: Date, default: Date.now } }, { timestamps: true });
@@ -316,7 +316,7 @@ app.use((error, _, res, __) => {
   const validationLabels = { fullName: 'Full name', phone: 'Phone number', passportNumber: 'Passport number', date: 'Registration date', goDate: 'Go date', backDate: 'Back date', places: 'Places to visit', moneyAmount: 'Money amount' };
   const invalidFields = error.name === 'ValidationError' ? Object.keys(error.errors || {}).map(field => validationLabels[field] || field) : [];
   const message = error.name === 'ValidationError'
-    ? invalidFields.length ? `Please check these fields: ${invalidFields.join(', ')}.` : 'Please complete all required fields.'
+    ? invalidFields.length ? `Please check these fields: ${invalidFields.join(', ')}.` : 'Please complete all required fields. Phone number is optional and may be left blank.'
     : error.message || 'Server error';
   res.status(status).json({ message });
 });
