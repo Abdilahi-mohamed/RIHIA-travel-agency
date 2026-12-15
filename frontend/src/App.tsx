@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 import './landing.css'
@@ -677,15 +677,35 @@ function FlightsSection({ groups, activeType, setActiveType, openGroup }: { grou
                 aria-label={`Open ${labels[activeType]} flight group departing ${formatDate(group.goDate)} and returning ${formatDate(group.backDate)}`}
               >
                 <span className="flight-date-card-top">
-                  <span className="flight-date-label">Go / Back dates</span>
-                  {status && <span className={`flight-status-badge flight-status-${status.kind}`}>{status.label}</span>}
+                  <span className="flight-plane-badge" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" /></svg>
+                  </span>
+                  <span className="flight-date-label">Go / Back Dates</span>
+                  {status && <span className={`flight-status-badge flight-status-${status.kind}`}>
+                    {status.kind === 'pending' && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>}
+                    {status.label}
+                  </span>}
                 </span>
-                <strong className="flight-date-range">{formatDate(group.goDate)} – {formatDate(group.backDate)}</strong>
+                <span className="flight-date-main">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg>
+                  <span className="flight-date-lines">
+                    <span><strong>Go:</strong> {formatDate(group.goDate)}</span>
+                    <span><strong>Back:</strong> {formatDate(group.backDate)}</span>
+                  </span>
+                </span>
                 <span className="flight-date-footer">
-                  <span>{group.passengerCount} {group.passengerCount === 1 ? 'passenger' : 'passengers'}</span>
-                  <span>View group <b aria-hidden="true">→</b></span>
+                  <span className="flight-passenger-count">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" /></svg>
+                    <span><strong>{group.passengerCount}</strong> {group.passengerCount === 1 ? 'passenger' : 'passengers'}</span>
+                  </span>
+                  <span className="flight-card-divider" aria-hidden="true" />
+                  <span className="flight-view-group">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6-9.75-6-9.75-6Z" /><circle cx="12" cy="12" r="2.5" /></svg>
+                    <span>View group</span><b aria-hidden="true">→</b>
+                  </span>
                 </span>
               </button>
+              <FlightCardArtwork />
             </article>
           )
         }) : (
@@ -733,6 +753,53 @@ function FlightManagementPage({ group, onBack, openForm, openDetails, remove, da
       </section>
       <RegistrationTable type={type} records={records} openForm={openForm} openDetails={openDetails} remove={remove} dashboard={dashboard} />
     </>
+  )
+}
+function FlightCardArtwork() {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const fuselageGradient = `flight-fuselage-${id}`
+  const wingGradient = `flight-wing-${id}`
+  return (
+    <div className="flight-card-art" aria-hidden="true">
+      <span className="flight-art-cloud flight-art-cloud-one" />
+      <span className="flight-art-cloud flight-art-cloud-two" />
+      <svg className="flight-art-wave" viewBox="0 0 64 160" preserveAspectRatio="none" fill="currentColor">
+        <path d="M0 0h48C16 52 16 108 48 160H0z" />
+      </svg>
+      <svg className="flight-card-airplane" viewBox="0 0 260 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="m138 56-30-24 10-2 38 21z" fill="#d6d3d1" />
+        <path d="m108 32-4-4 4-1 4 4z" fill="#92400e" />
+        <path d="m68 74-20-31 13-1 26 26z" fill="#b45309" />
+        <path d="m68 74-20-31 6-.5 21 28.5z" fill="#78350f" />
+        <path d="m65 76-20-4 6-3 24 3zm3 3-16 5 5 2 19-6z" fill="#e7e5e4" />
+        <path d="M58 76c0 0 97-28 156-42 14-3 24-1 27 4 2 4-7 11-23 16-56 17-144 32-158 30-5-1-5-7-2-8Z" fill={`url(#${fuselageGradient})`} />
+        <path d="M76 74c46-12 102-28 150-38 2 1 2 2-1 3-47 11-103 26-149 37z" fill="#92400e" />
+        <path d="m222 36.5 9-1.5c3 .5 4 2.5 2 4l-10 1.5z" fill="#292524" />
+        <g fill="#44403c" opacity=".75">
+          <circle cx="105" cy="64" r="1.2" /><circle cx="112" cy="62" r="1.2" /><circle cx="119" cy="60" r="1.2" />
+          <circle cx="126" cy="58" r="1.2" /><circle cx="133" cy="56" r="1.2" /><circle cx="140" cy="54" r="1.2" />
+          <circle cx="147" cy="52" r="1.2" /><circle cx="154" cy="50" r="1.2" /><circle cx="161" cy="48" r="1.2" />
+          <circle cx="168" cy="46" r="1.2" /><circle cx="175" cy="44" r="1.2" /><circle cx="182" cy="42" r="1.2" />
+          <circle cx="189" cy="40" r="1.2" /><circle cx="196" cy="38.5" r="1.2" /><circle cx="203" cy="37" r="1.2" />
+        </g>
+        <path d="m148 61-52 28 15 2 61-33z" fill={`url(#${wingGradient})`} />
+        <path d="m103 88 55-28" stroke="#a8a29e" strokeWidth=".8" />
+        <path d="m96 89-7-7 5-1 7 7z" fill="#92400e" />
+        <path d="m138 71 16-4c4-1 6 5 2 7l-16 4c-4 1-5-6-2-7Z" fill="#a8a29e" />
+        <ellipse cx="156" cy="70.5" rx="2.2" ry="3.5" transform="rotate(-15 156 70.5)" fill="#292524" />
+        <defs>
+          <linearGradient id={fuselageGradient} x1="140" y1="35" x2="150" y2="85" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#fff" />
+            <stop offset=".65" stopColor="#faf7f2" />
+            <stop offset="1" stopColor="#e7e5e4" />
+          </linearGradient>
+          <linearGradient id={wingGradient} x1="130" y1="60" x2="130" y2="94" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#f5f5f4" />
+            <stop offset="1" stopColor="#a8a29e" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
   )
 }
 function RecycleBin({ records, restore, permanentlyDelete }: { records: DeletedRecord[]; restore: (id: string) => void; permanentlyDelete: (id: string) => void }) { return <section className="content"><div className="table-heading"><div><span className="eyebrow">Archived records</span><h2>Recycle Bin</h2><p>Deleted records stay here until restored or permanently removed.</p></div><span className="form-badge">{records.length} archived</span></div><div className="table-wrap"><table><thead><tr><th>Customer</th><th>Type</th><th>Original data</th><th>Deleted by</th><th>Deleted date</th><th>Actions</th></tr></thead><tbody>{records.length ? records.map(item => <tr key={item._id}><td data-label="Customer"><strong>{item.record.fullName || item.record.username}</strong><small>{item.record.phone || item.record.branch}</small></td><td data-label="Type">{item.recordType === 'user' ? 'User account' : `${labels[item.recordType]} registration`}</td><td data-label="Original data">{item.recordType === 'user' ? item.record.username : `${item.record.reference || '—'} · $${(item.record.moneyAmount || 0).toLocaleString()}`}</td><td data-label="Deleted by">{item.deletedBy?.fullName || item.deletedBy?.username || 'Unknown'}</td><td data-label="Deleted date">{new Date(item.deletedAt).toLocaleDateString()}</td><td data-label="Actions"><button className="action" onClick={() => alert(`${item.record.fullName || item.record.username}\n${item.recordType}\nDeleted by: ${item.deletedBy?.fullName || 'Unknown'}`)}>View</button><button className="action" onClick={() => restore(item._id)}>Restore</button><button className="action danger" onClick={() => permanentlyDelete(item._id)}>Permanently delete</button></td></tr>) : <tr><td colSpan={6} className="empty">The Recycle Bin is empty.</td></tr>}</tbody></table></div></section> }

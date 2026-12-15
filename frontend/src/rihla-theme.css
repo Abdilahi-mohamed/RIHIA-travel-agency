@@ -996,8 +996,8 @@ h2 {
 .registration-info-label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 6px;
   margin-bottom: 10px;
 }
 
@@ -1648,42 +1648,113 @@ h2 {
 }
 
 .flight-date-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  align-items: stretch;
-  gap: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .flight-date-card {
   display: flex;
+  width: min(100%, 330px);
   min-width: 0;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  color: var(--ink);
+  min-height: 82px;
+  overflow: hidden;
+  border: 1px solid #e7c98f;
+  border-radius: 10px;
+  color: #292524;
   background: #fff;
   text-align: left;
-  cursor: default;
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  box-shadow: 0 1px 3px #2925240a;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
 .flight-date-open {
   display: flex;
-  width: 100%;
+  width: 72%;
   min-width: 0;
-  flex: 1;
+  flex: 0 0 72%;
   flex-direction: column;
-  gap: 18px;
-  padding: 0;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 4px 8px 10px;
   border: 0;
   color: inherit;
   background: transparent;
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.flight-plane-badge {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  place-items: center;
+  border-radius: 4px;
+  color: #fffbeb;
+  background: #92400e;
+}
+
+.flight-plane-badge svg {
+  width: 10px;
+  height: 10px;
+  transform: rotate(-45deg);
+}
+
+.flight-card-art {
+  position: relative;
+  min-width: 0;
+  flex: 0 0 28%;
+  overflow: hidden;
+  background: linear-gradient(135deg, #fbf5eb, #f3e2c7 58%, #e2c290);
+}
+
+.flight-art-wave {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: 18px;
+  height: 100%;
+  color: #fff;
+}
+
+.flight-art-cloud {
+  position: absolute;
+  z-index: 1;
+  bottom: -12px;
+  height: 30px;
+  border-radius: 999px;
+  background: #ffffffb3;
+  filter: blur(5px);
+}
+
+.flight-art-cloud-one {
+  right: -14px;
+  width: 72px;
+}
+
+.flight-art-cloud-two {
+  left: 8px;
+  bottom: -13px;
+  width: 58px;
+  height: 25px;
+  filter: blur(4px);
+}
+
+.flight-card-airplane {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  width: 70px;
+  max-width: 84%;
+  height: auto;
+  filter: drop-shadow(0 2px 2px #78350f38);
+  transform: translate(-43%, -50%);
+  transition: transform 300ms ease;
 }
 
 .flight-delete-button {
@@ -1708,32 +1779,59 @@ h2 {
 }
 
 .flight-date-card:hover {
-  border-color: var(--brand-line);
-  box-shadow: 0 7px 20px #39220d0d;
-  transform: translateY(-1px);
+  border-color: #d6aa59;
+  box-shadow: 0 3px 8px #78350f1c;
+}
+
+.flight-date-card:hover .flight-card-airplane {
+  transform: translate(-38%, -53%);
 }
 
 .flight-date-label {
-  color: var(--muted);
-  font-size: 10px;
+  color: #78716c;
+  font-size: 8px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.7px;
+  white-space: nowrap;
 }
 
 .flight-date-card-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.flight-status-badge svg {
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+
+.flight-date-main {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: #92400e;
+}
+
+.flight-date-main > svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
 }
 
 .flight-status-badge {
   flex: none;
-  padding: 5px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px;
   border: 1px solid;
   border-radius: 999px;
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
@@ -1757,33 +1855,73 @@ h2 {
   background: #fef3f2;
 }
 
-.flight-date-range {
-  display: block;
-  margin-top: 7px;
-  color: var(--ink);
-  font-size: 15px;
-  line-height: 1.45;
+.flight-date-lines {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+  color: #292524;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.flight-date-lines strong {
+  font-weight: 700;
 }
 
 .flight-date-footer {
   display: flex;
+  min-width: 0;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 11px;
+  gap: 8px;
+  padding-top: 5px;
+  border-top: 1px solid #f3e7d0;
+  color: #57534e;
+  font-size: 9px;
+  white-space: nowrap;
 }
 
-.flight-date-footer > span:last-child {
-  color: var(--brand);
+.flight-passenger-count,
+.flight-view-group {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.flight-passenger-count svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  color: #92400eb3;
+}
+
+.flight-passenger-count strong {
+  color: #292524;
+}
+
+.flight-card-divider {
+  width: 1px;
+  height: 11px;
+  flex: none;
+  background: #e7c98f;
+}
+
+.flight-view-group {
+  color: #92400e;
   font-weight: 700;
 }
 
-.flight-date-footer b {
-  margin-left: 4px;
-  font-size: 14px;
+.flight-view-group svg,
+.flight-view-group b {
+  width: 9px;
+  height: 9px;
+  flex: none;
+}
+
+.flight-view-group b {
+  font-size: 11px;
+  margin-left: 0;
 }
 
 .flight-no-groups {
@@ -1837,7 +1975,15 @@ h2 {
   }
 
   .flight-date-grid {
-    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .flight-date-card {
+    width: min(100%, 330px);
+  }
+
+  .flight-date-open {
+    padding-left: 8px;
   }
 
   .registration-operations {
