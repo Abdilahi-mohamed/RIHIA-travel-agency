@@ -220,8 +220,8 @@ async function connectDatabase() {
     process.exit(1);
   }
   if (process.env.NODE_ENV === 'production' &&
-      (!process.env.HARGEISA_PASSWORD || !process.env.JIDDA_PASSWORD || !process.env.SUPERADMIN_PASSWORD)) {
-    console.error('HARGEISA_PASSWORD, JIDDA_PASSWORD, and SUPERADMIN_PASSWORD are required in production.');
+      (!process.env.HARGEISA_PASSWORD || !process.env.JIDDA_PASSWORD)) {
+    console.error('HARGEISA_PASSWORD and JIDDA_PASSWORD are required in production.');
     process.exit(1);
   }
   while (true) {
