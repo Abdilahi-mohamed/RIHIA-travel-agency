@@ -446,7 +446,7 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
   const field = (name: Exclude<keyof typeof emptyForm, 'paid'>, label: string, required = true, inputType = 'text') => (
     <label>
       <span>{label}{!required && <i>Optional · leave blank if unavailable</i>}</span>
-      <input required={required} min={inputType === 'number' ? 0 : undefined} type={inputType} value={form[name]} onChange={event => setForm({ ...form, [name]: event.target.value })} />
+      <input required={required && name !== 'phone'} min={inputType === 'number' ? 0 : undefined} type={inputType} value={form[name]} onChange={event => setForm({ ...form, [name]: event.target.value })} />
     </label>
   )
   return (

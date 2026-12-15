@@ -232,7 +232,12 @@ if (process.env.NODE_ENV === 'production') {
 }
 app.use((error, _, res, __) => {
   const status = error.status || (error instanceof multer.MulterError ? error.code === 'LIMIT_FILE_SIZE' ? 413 : 400 : 500);
-  res.status(status).json({ message: error.name === 'ValidationError' ? 'Please complete all required fields.' : error.message || 'Server error' });
+  const validationLabels = { fullName: 'Full name', phone: 'Phone number', passportNumber: 'Passport number', date: 'Registration date', goDate: 'Go date', backDate: 'Back date', places: 'Places to visit', moneyAmount: 'Money amount' };
+  const invalidFields = error.name === 'ValidationError' ? Object.keys(error.errors || {}).map(field => validationLabels[field] || field) : [];
+  const message = error.name === 'ValidationError'
+    ? invalidFields.length ? `Please check these fields: ${invalidFields.join(', ')}.` : 'Please complete all required fields.'
+    : error.message || 'Server error';
+  res.status(status).json({ message });
 });
 
 async function seedManagers() {
