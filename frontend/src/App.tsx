@@ -143,9 +143,9 @@ function App() {
     if (!confirm('Move this registration to the Recycle Bin?')) return false
     const response = await fetch(`${API}/${type}/${id}`, { method: 'DELETE', headers: headers() })
     if (response.ok) {
-      setRecords(records.filter(record => record._id !== id))
+      setRecords(current => current.filter(record => record._id !== id))
       setNotice('Record moved to the Recycle Bin.')
-      const [, refreshedGroups] = await Promise.all([loadStats(), loadFlights()])
+      const [, , refreshedGroups] = await Promise.all([loadRecords(type), loadStats(), loadFlights()])
       if (view === 'flight-manage' && selectedFlightGroup && refreshedGroups) {
         const matchingGroup = refreshedGroups.find(group => group.type === selectedFlightGroup.type && group.goDate === selectedFlightGroup.goDate && group.backDate === selectedFlightGroup.backDate)
         setSelectedFlightGroup(matchingGroup || null)
