@@ -1855,15 +1855,18 @@ h2 {
   background: #fef3f2;
 }
 
-.flight-date-range {
-  display: block;
+.flight-date-lines {
+  display: grid;
   min-width: 0;
-  overflow: hidden;
+  gap: 1px;
   color: #292524;
   font-size: 11px;
   line-height: 1.2;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.flight-date-lines strong {
+  font-weight: 700;
 }
 
 .flight-date-footer {
