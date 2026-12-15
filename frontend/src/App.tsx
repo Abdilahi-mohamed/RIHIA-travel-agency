@@ -445,8 +445,8 @@ function Overview({ stats, dashboard }: { stats: Stats; dashboard: string }) {
 function RegistrationForm({ type, form, setForm, submit, editing, passportFile, setPassportFile, downloadPassport, onCancel }: { type: RegistrationType; form: typeof emptyForm; setForm: (form: typeof emptyForm) => void; submit: (event: FormEvent) => void; editing: Registration | null; passportFile: File | null; setPassportFile: (file: File | null) => void; downloadPassport: (type: RegistrationType, id: string, name: string) => void; onCancel: () => void }) {
   const field = (name: Exclude<keyof typeof emptyForm, 'paid'>, label: string, required = true, inputType = 'text') => (
     <label>
-      <span>{label}{!required && <i>Optional</i>}</span>
-      <input required={required} min={inputType === 'number' ? 0 : undefined} type={inputType} value={form[name]} onChange={event => setForm({ ...form, [name]: event.target.value })} />
+      <span>{label}{!required && <i>Optional · leave blank if unavailable</i>}</span>
+      <input required={required && name !== 'phone'} min={inputType === 'number' ? 0 : undefined} type={inputType} value={form[name]} onChange={event => setForm({ ...form, [name]: event.target.value })} />
     </label>
   )
   return (
