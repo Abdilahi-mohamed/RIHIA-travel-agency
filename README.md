@@ -31,7 +31,7 @@ Each of `/api/cumrah`, `/api/hajj`, and `/api/visitors` supports `GET`, `POST`, 
 
 1. Rotate the exposed MongoDB Atlas database password and create a replacement database user.
 2. Push this repository to GitHub and create a Render Blueprint using `render.yaml`. The single web service builds and serves both frontend and API.
-3. Enter the new `MONGODB_URI`, strong Hargeisa/Jidda manager credentials, and the superadmin email/password when Render prompts for the `sync: false` values. Render generates `JWT_SECRET`.
+3. Configure `MONGODB_URI` and strong Hargeisa/Jidda manager passwords in the Render environment; both manager passwords are required for production startup. Set `SUPERADMIN_PASSWORD` (and optionally `SUPERADMIN_EMAIL`) only if you want to seed the superadmin account. Render generates `JWT_SECRET`.
 4. Allow the hosting provider's network IPs in MongoDB Atlas. If the provider uses dynamic outbound IPs, configure Atlas Network Access accordingly and use a strong database user password.
 5. Deploy. The persistent disk stores uploaded profile images and private passport scans across service restarts.
 
