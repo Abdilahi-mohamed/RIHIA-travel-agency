@@ -1,0 +1,27 @@
+const express = require('express');
+const { requireAuth } = require('../middleware/auth');
+const {
+  createRegistrationHandlers,
+  flights,
+  payment,
+  overview
+} = require('../controllers/registrationController');
+
+const createRegistrationRoutes = passportUpload => {
+  const router = express.Router();
+  for (const type of ['cumrah', 'hajj', 'visitors']) {
+    const handlers = createRegistrationHandlers(type);
+    router.post(`/${type}`, requireAuth, passportUpload.single('passportScan'), handlers.create);
+    router.get(`/${type}`, requireAuth, handlers.list);
+    router.get(`/${type}/:id`, requireAuth, handlers.get);
+    router.put(`/${type}/:id`, requireAuth, passportUpload.single('passportScan'), handlers.update);
+    router.get(`/${type}/:id/passport-scan`, requireAuth, handlers.passportScan);
+    router.delete(`/${type}/:id`, requireAuth, handlers.remove);
+  }
+  router.get('/flights', requireAuth, flights);
+  router.patch('/:type/:id/payment', requireAuth, payment);
+  router.get('/overview', requireAuth, overview);
+  return router;
+};
+
+module.exports = createRegistrationRoutes;
