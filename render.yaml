@@ -13,7 +13,7 @@ services:
       - key: MONGODB_DNS_SERVERS
         value: 8.8.8.8,1.1.1.1
       - key: CORS_ORIGINS
-        value: https://rihlatravel.me,https://www.rihlatravel.me
+        value: https://rihlatravel.me,https://www.rihlatravel.me,https://rihia-travel-agency-myyjzrtf6-abdilahi-mohameds-projects.vercel.app
       - key: JWT_SECRET
         generateValue: true
       - key: HARGEISA_USERNAME

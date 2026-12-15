@@ -19,10 +19,17 @@ if (!JWT_SECRET) {
   console.error('JWT_SECRET is required in production.');
   process.exit(1);
 }
-const corsOrigins = String(process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173,https://rihlatravel.me,https://www.rihlatravel.me')
-  .split(',')
-  .map(origin => origin.trim())
-  .filter(Boolean);
+const corsOrigins = new Set([
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'https://rihlatravel.me',
+  'https://www.rihlatravel.me',
+  'https://rihia-travel-agency-myyjzrtf6-abdilahi-mohameds-projects.vercel.app',
+  ...String(process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map(origin => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+]);
 const dnsServers = String(process.env.MONGODB_DNS_SERVERS || '8.8.8.8,1.1.1.1').split(',').map(server => server.trim()).filter(Boolean);
 if (dnsServers.length) dns.setServers(dnsServers);
 const uploads = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
@@ -31,7 +38,7 @@ fs.mkdirSync(uploads, { recursive: true });
 fs.mkdirSync(passportUploads, { recursive: true });
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || corsOrigins.includes(origin)) return callback(null, true);
+    if (!origin || corsOrigins.has(origin)) return callback(null, true);
     callback(new Error('This origin is not allowed by CORS.'));
   },
   credentials: true
