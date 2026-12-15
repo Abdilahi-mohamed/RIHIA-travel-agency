@@ -24,6 +24,32 @@ type PasswordFormData = { password: string; confirmPassword: string }
 const emptyUser: UserFormData = { fullName: '', email: '', username: '', password: '', confirmPassword: '', branch: 'hargeisa' }
 const initialStats: Stats = { byType: [], total: 0, totalMoney: 0, totalPaid: 0, totalUnpaid: 0 }
 
+const utcDayFromDateInput = (date: string) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const timestamp = Date.UTC(year, month - 1, day)
+  const normalized = new Date(timestamp)
+  return normalized.getUTCFullYear() === year && normalized.getUTCMonth() === month - 1 && normalized.getUTCDate() === day
+    ? timestamp
+    : null
+}
+
+const flightDateStatus = (goDate: string, backDate: string, today: Date) => {
+  const goDay = utcDayFromDateInput(goDate)
+  const backDay = utcDayFromDateInput(backDate)
+  if (goDay === null || backDay === null) return null
+
+  const todayDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  if (todayDay < goDay) return { kind: 'pending', label: 'Pending' }
+  if (todayDay > backDay) return { kind: 'expired', label: "Time's over" }
+
+  const daysLeft = Math.round((backDay - todayDay) / 86_400_000)
+  return { kind: 'active', label: `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left` }
+}
+
 function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(() => { try { return JSON.parse(localStorage.getItem('cabiir-user') || 'null') } catch { return null } })
   const [authScreen, setAuthScreen] = useState<'welcome' | 'login'>('welcome')
@@ -130,6 +156,50 @@ function App() {
       const data = await response.json().catch(() => ({}))
       setNotice(data.message || `Delete failed (${response.status}).`)
       return false
+    }
+  }
+  const deleteFlightGroup = async (group: FlightGroup) => {
+    const passengerCount = group.passengers.length
+    if (!confirm(`Move all ${passengerCount} passenger registrations in this flight group to the Recycle Bin?`)) return
+
+    let deletedCount = 0
+    const errors: string[] = []
+    for (const passenger of group.passengers) {
+      try {
+        const response = await fetch(`${API}/${group.type}/${passenger._id}`, { method: 'DELETE', headers: headers() })
+        if (response.ok) {
+          deletedCount += 1
+        } else {
+          const data = await response.json().catch(() => ({}))
+          errors.push(data.message || `Delete failed (${response.status}).`)
+        }
+      } catch {
+        errors.push('Could not reach the server.')
+      }
+    }
+
+    if (deletedCount) {
+      const deletedIds = new Set(group.passengers.map(passenger => passenger._id))
+      setRecords(current => current.filter(record => !deletedIds.has(record._id)))
+    }
+    try {
+      const [refreshedGroups] = await Promise.all([loadFlights(), loadStats()])
+      if (!refreshedGroups) errors.push('Flight groups could not be refreshed.')
+      else if (view === 'flight-manage' && selectedFlightGroup) {
+        const matchingGroup = refreshedGroups.find(candidate =>
+          candidate.type === group.type && candidate.goDate === group.goDate && candidate.backDate === group.backDate
+        )
+        setSelectedFlightGroup(matchingGroup || null)
+        if (!matchingGroup) setView('flights')
+      }
+    } catch {
+      errors.push('Flight data could not be refreshed.')
+    }
+
+    if (errors.length) {
+      setNotice(`Moved ${deletedCount} of ${passengerCount} registrations to the Recycle Bin. ${errors[0]}`)
+    } else {
+      setNotice(`${deletedCount} passenger registrations moved to the Recycle Bin.`)
     }
   }
   const deleteSelectedRegistration = async () => {
@@ -242,7 +312,7 @@ function App() {
                   : null}
       {registrationListType && <div hidden={view === 'registration-detail'}><RegistrationTable key={registrationListType} type={registrationListType} records={records} openForm={openForm} openDetails={openRegistrationDetails} remove={remove} dashboard={dashboard} /></div>}
       {view === 'registration-detail' && selectedRegistration && <RegistrationDetailsPage type={selectedRegistration.type} record={records.find(record => record._id === selectedRegistration.record._id) || selectedRegistration.record} onBack={() => { const returnView = registrationReturnView || selectedRegistration.type; setView(returnView === 'flight-manage' && !selectedFlightGroup ? 'flights' : returnView); setRegistrationReturnView(null) }} backLabel={registrationReturnView === 'flight-manage' ? 'flight groups' : `${labels[selectedRegistration.type]} registrations`} onUpdate={() => openForm(selectedRegistration.type, records.find(record => record._id === selectedRegistration.record._id) || selectedRegistration.record, 'registration-detail')} onDelete={deleteSelectedRegistration} downloadPassport={downloadPassport} viewPassport={viewPassport} />}
-      {view === 'flight-manage' && selectedFlightGroup && <FlightManagementPage group={selectedFlightGroup} onBack={() => setView('flights')} openForm={(type, record) => openForm(type, record, 'flight-manage')} openDetails={(type, record) => openRegistrationDetails(type, record, 'flight-manage')} remove={remove} dashboard={dashboard} />}
+      {view === 'flight-manage' && selectedFlightGroup && <FlightManagementPage group={selectedFlightGroup} onBack={() => setView('flights')} openForm={(type, record) => openForm(type, record, 'flight-manage')} openDetails={(type, record) => openRegistrationDetails(type, record, 'flight-manage')} remove={remove} dashboard={dashboard} onDeleteGroup={deleteFlightGroup} />}
       {view === 'flights' && <FlightsSection groups={flightGroups} activeType={selectedFlightType} setActiveType={setSelectedFlightType} openGroup={openFlightManagement} />}
     </main>
   </div>
@@ -548,6 +618,14 @@ function RegistrationDetailIcon({ name }: { name: RegistrationDetailIconName }) 
   return <svg className="registration-detail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name].map(path => <path d={path} key={path} />)}</svg>
 }
 function FlightsSection({ groups, activeType, setActiveType, openGroup }: { groups: FlightGroup[]; activeType: RegistrationType; setActiveType: (type: RegistrationType) => void; openGroup: (group: FlightGroup) => void }) {
+  const [today, setToday] = useState(() => new Date())
+  useEffect(() => {
+    const now = new Date()
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+    const timeout = window.setTimeout(() => setToday(new Date()), nextMidnight.getTime() - now.getTime())
+    return () => window.clearTimeout(timeout)
+  }, [today])
+
   const types: RegistrationType[] = ['cumrah', 'hajj', 'visitors']
   const groupsByType = (type: RegistrationType) => groups
     .filter(group => group.type === type)
@@ -584,21 +662,33 @@ function FlightsSection({ groups, activeType, setActiveType, openGroup }: { grou
         })}
       </div>
       <div className="flight-date-grid" id="flight-date-groups" role="tabpanel" aria-labelledby={`flight-tab-${activeType}`}>
-        {activeGroups.length ? activeGroups.map(group => (
-          <button
-            className="flight-date-card"
-            key={`${group.type}|${group.goDate}|${group.backDate}`}
-            onClick={() => openGroup(group)}
-            aria-label={`Open ${labels[activeType]} flight group departing ${formatDate(group.goDate)} and returning ${formatDate(group.backDate)}`}
-          >
-            <span className="flight-date-label">Go / Back dates</span>
-            <strong className="flight-date-range">{formatDate(group.goDate)} – {formatDate(group.backDate)}</strong>
-            <span className="flight-date-footer">
-              <span>{group.passengerCount} {group.passengerCount === 1 ? 'passenger' : 'passengers'}</span>
-              <span>View group <b aria-hidden="true">→</b></span>
-            </span>
-          </button>
-        )) : (
+        {activeGroups.length ? activeGroups.map(group => {
+          const status = flightDateStatus(group.goDate, group.backDate, today)
+          const key = `${group.type}|${group.goDate}|${group.backDate}`
+          return (
+            <article
+              className="flight-date-card"
+              key={key}
+            >
+              <button
+                type="button"
+                className="flight-date-open"
+                onClick={() => openGroup(group)}
+                aria-label={`Open ${labels[activeType]} flight group departing ${formatDate(group.goDate)} and returning ${formatDate(group.backDate)}`}
+              >
+                <span className="flight-date-card-top">
+                  <span className="flight-date-label">Go / Back dates</span>
+                  {status && <span className={`flight-status-badge flight-status-${status.kind}`}>{status.label}</span>}
+                </span>
+                <strong className="flight-date-range">{formatDate(group.goDate)} – {formatDate(group.backDate)}</strong>
+                <span className="flight-date-footer">
+                  <span>{group.passengerCount} {group.passengerCount === 1 ? 'passenger' : 'passengers'}</span>
+                  <span>View group <b aria-hidden="true">→</b></span>
+                </span>
+              </button>
+            </article>
+          )
+        }) : (
           <div className="flight-no-groups">
             <strong>No {labels[activeType]} flight groups</strong>
             <p>Groups appear when registrations have Go and Back dates.</p>
@@ -608,12 +698,21 @@ function FlightsSection({ groups, activeType, setActiveType, openGroup }: { grou
     </section>
   )
 }
-function FlightManagementPage({ group, onBack, openForm, openDetails, remove, dashboard }: { group: FlightGroup; onBack: () => void; openForm: (type: RegistrationType, record?: Registration) => void; openDetails: (type: RegistrationType, record: Registration) => void; remove: (type: RegistrationType, id: string) => void; dashboard: string }) {
+function FlightManagementPage({ group, onBack, openForm, openDetails, remove, dashboard, onDeleteGroup }: { group: FlightGroup; onBack: () => void; openForm: (type: RegistrationType, record?: Registration) => void; openDetails: (type: RegistrationType, record: Registration) => void; remove: (type: RegistrationType, id: string) => void; dashboard: string; onDeleteGroup: (group: FlightGroup) => Promise<void> }) {
+  const [deleting, setDeleting] = useState(false)
   const type = group.type
   const records = group.passengers
     .slice()
     .sort((left, right) => left.fullName.localeCompare(right.fullName))
   const formatDate = (date: string) => date ? new Date(`${date}T00:00:00`).toLocaleDateString() : '—'
+  const deleteGroup = async () => {
+    setDeleting(true)
+    try {
+      await onDeleteGroup(group)
+    } finally {
+      setDeleting(false)
+    }
+  }
   return (
     <>
       <section className="content flight-management-header">
@@ -624,7 +723,12 @@ function FlightManagementPage({ group, onBack, openForm, openDetails, remove, da
             <h2>{formatDate(group.goDate)} – {formatDate(group.backDate)}</h2>
             <p>Passengers on this flight group.</p>
           </div>
-          <span className="form-badge">{records.length} {records.length === 1 ? 'passenger' : 'passengers'}</span>
+          <div className="flight-group-actions">
+            <span className="form-badge">{records.length} {records.length === 1 ? 'passenger' : 'passengers'}</span>
+            <button type="button" className="flight-delete-button" disabled={deleting} onClick={deleteGroup}>
+              {deleting ? 'Deleting…' : 'Delete group'}
+            </button>
+          </div>
         </div>
       </section>
       <RegistrationTable type={type} records={records} openForm={openForm} openDetails={openDetails} remove={remove} dashboard={dashboard} />

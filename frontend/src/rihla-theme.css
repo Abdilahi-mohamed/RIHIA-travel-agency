@@ -1659,15 +1659,52 @@ h2 {
   min-width: 0;
   flex-direction: column;
   justify-content: space-between;
-  gap: 18px;
+  gap: 12px;
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 14px;
   color: var(--ink);
   background: #fff;
   text-align: left;
-  cursor: pointer;
+  cursor: default;
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.flight-date-open {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.flight-delete-button {
+  flex: none;
+  padding: 6px 10px;
+  border: 1px solid #fecdca;
+  border-radius: 7px;
+  color: #b42318;
+  background: #fef3f2;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flight-delete-button:hover:not(:disabled) {
+  background: #fee4e2;
+}
+
+.flight-delete-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .flight-date-card:hover {
@@ -1682,6 +1719,42 @@ h2 {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.6px;
+}
+
+.flight-date-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.flight-status-badge {
+  flex: none;
+  padding: 5px 8px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.flight-status-pending {
+  border-color: #fedf89;
+  color: #9a6700;
+  background: #fffaeb;
+}
+
+.flight-status-active {
+  border-color: #abefc6;
+  color: #147d45;
+  background: #ecfdf3;
+}
+
+.flight-status-expired {
+  border-color: #fecdca;
+  color: #b42318;
+  background: #fef3f2;
 }
 
 .flight-date-range {
@@ -1738,6 +1811,13 @@ h2 {
 
 .flight-management-header .details-page-heading {
   margin-top: 20px;
+}
+
+.flight-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 @media (max-width: 650px) {
