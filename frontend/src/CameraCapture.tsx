@@ -29,6 +29,9 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
   const [photo, setPhoto] = useState<File>()
   const [requestedFacingMode, setRequestedFacingMode] = useState<CameraProps['facingMode']>()
   const [activeFacingMode, setActiveFacingMode] = useState<CameraProps['facingMode']>()
+  const [torchSupported, setTorchSupported] = useState(false)
+  const [torchEnabled, setTorchEnabled] = useState(false)
+  const [settingTorch, setSettingTorch] = useState(false)
 
   useEffect(() => {
     const modal = dialog.current!
@@ -60,8 +63,11 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           return
         }
         stream = camera
-        const facing = camera.getVideoTracks()[0]?.getSettings().facingMode
+        const track = camera.getVideoTracks()[0]
+        const facing = track?.getSettings().facingMode
+        const capabilities: (MediaTrackCapabilities & { torch?: boolean }) | undefined = track?.getCapabilities?.()
         setActiveFacingMode(facing === 'user' || facing === 'environment' ? facing : undefined)
+        setTorchSupported(capabilities?.torch === true)
         preview.srcObject = camera
         await preview.play()
       } catch (cause) {
@@ -92,7 +98,28 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     setReady(false)
     setError('')
     setActiveFacingMode(undefined)
+    setTorchEnabled(false)
+    setTorchSupported(false)
     setRequestedFacingMode(currentFacingMode === 'user' ? 'environment' : 'user')
+  }
+
+  async function toggleTorch() {
+    const stream = video.current?.srcObject as MediaStream | null
+    const track = stream?.getVideoTracks()[0]
+    if (!track || settingTorch) return
+
+    const next = !torchEnabled
+    const torchConstraint: MediaTrackConstraintSet & { torch: boolean } = { torch: next }
+    setSettingTorch(true)
+    setError('')
+    try {
+      await track.applyConstraints({ advanced: [torchConstraint] })
+      setTorchEnabled(next)
+    } catch {
+      setError('Could not change the flash. You can still take a photo.')
+    } finally {
+      setSettingTorch(false)
+    }
   }
 
   function takePhoto() {
@@ -137,10 +164,13 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           onClose()
         }}>Use photo</button>
       </> : <>
-        {(ready || (requestedFacingMode && error)) && <button type="button" className="secondary" disabled={encoding} onClick={switchCamera}>
+        {(ready || (requestedFacingMode && error)) && <button type="button" className="secondary" disabled={encoding || settingTorch} onClick={switchCamera}>
           {currentFacingMode === 'user' ? 'Switch to rear camera' : 'Switch to front camera'}
         </button>}
-        <button type="button" className="primary" disabled={!ready || encoding} onClick={() => {
+        {ready && torchSupported && <button type="button" className="secondary" aria-pressed={torchEnabled} disabled={encoding || settingTorch} onClick={toggleTorch}>
+          Flash
+        </button>}
+        <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => {
           setError('')
           takePhoto()
         }}>Take photo</button>
