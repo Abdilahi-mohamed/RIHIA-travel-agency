@@ -99,9 +99,11 @@ let databaseReady = false;
 app.use('/api', createHealthRoutes(() => databaseReady));
 app.use('/api', (req, res, next) => {
   if (mongoose.connection.readyState !== 1) {
+    res.set('Retry-After', '5');
     return res.status(503).json({ message: 'Database is unavailable. The server will retry its connection.' });
   }
   if (!databaseReady) {
+    res.set('Retry-After', '5');
     return res.status(503).json({ message: 'Database is initializing. Please try again shortly.' });
   }
   next();
