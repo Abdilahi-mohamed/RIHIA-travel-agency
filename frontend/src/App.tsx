@@ -17,6 +17,7 @@ type DeletedRecord = { _id: string; originalId: string; recordType: Registration
 type AuthUser = { id: string; fullName: string; email?: string; username: string; branch: 'hargeisa' | 'jidda'; role?: 'manager' | 'superadmin'; profileImage: boolean; logoImage?: boolean; createdAt?: string }
 type Stats = { monthly?: { month: string; count: number; paidCount: number }[]; byType: { type: RegistrationType; count: number; paidCount: number; money: number; paid: number }[]; total: number; totalMoney: number; totalPaid: number; totalUnpaid: number }
 const API = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
+const loginRetryDelays = [0, 1500, 3500, 5000]
 const BRAND_LOGO = '/rihla-logo.webp'
 const labels: Record<RegistrationType, string> = { cumrah: 'Cumrah', hajj: 'Hajj', visitors: 'Visitor' }
 const emptyForm = { fullName: '', phone: '', passportNumber: '', date: '', goDate: '', backDate: '', hotel: '', places: '', reference: '', moneyAmount: '', paid: false }
@@ -282,7 +283,29 @@ function App() {
       setNotice(error instanceof Error ? error.message : 'Could not open the passport scan.')
     }
   }
-  const login = async (username: string, password: string) => { const response = await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) }); const data = await response.json(); if (!response.ok) throw new Error(data.message); localStorage.setItem('cabiir-token', data.token); localStorage.setItem('cabiir-user', JSON.stringify(data.user)); setAuthUser(data.user); setView('overview') }
+  const login = async (username: string, password: string) => {
+    const body = JSON.stringify({ username, password })
+    for (const delay of loginRetryDelays) {
+      if (delay) await new Promise(resolve => window.setTimeout(resolve, delay))
+      const response = await fetch(`${API}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(12000),
+        body,
+      }).catch(() => null)
+      if (!response || [502, 503, 504].includes(response.status)) continue
+
+      const data = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(data?.message || 'Unable to sign in.')
+      if (!data?.token || !data.user) throw new Error('The server returned an invalid login response.')
+      localStorage.setItem('cabiir-token', data.token)
+      localStorage.setItem('cabiir-user', JSON.stringify(data.user))
+      setAuthUser(data.user)
+      setView('overview')
+      return
+    }
+    throw new Error('The server is temporarily unavailable. Please try again shortly.')
+  }
   if (!authUser) return authScreen === 'welcome' ? <Welcome onLogin={() => setAuthScreen('login')} /> : <Login onLogin={login} onBack={() => setAuthScreen('welcome')} />
   const navItems = ['cumrah', 'hajj', 'visitors'] as RegistrationType[]
   const registrationListType: RegistrationType | null = view === 'cumrah' || view === 'hajj' || view === 'visitors' ? view : view === 'registration-detail' ? selectedRegistration?.type || null : null
@@ -355,7 +378,7 @@ function Welcome({ onLogin }: { onLogin: () => void }) {
         <nav aria-label="Bogga hore">
           <a href="#services">Adeegyada</a>
           <a href="#contact">Xidhiidh</a>
-          <button type="button" onClick={onLogin}>Gal nidaamka <span aria-hidden="true">↗</span></button>
+          <button type="button" onClick={onLogin}>Login <span aria-hidden="true">↗</span></button>
         </nav>
       </header>
       <main className="landing-main">
@@ -378,9 +401,22 @@ function Welcome({ onLogin }: { onLogin: () => void }) {
 }
 function Login({ onLogin, onBack }: { onLogin: (username: string, password: string) => Promise<void>; onBack: () => void }) {
   const [username, setUsername] = useState(''); const [password, setPassword] = useState(''); const [showPassword, setShowPassword] = useState(false); const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [forgotPassword, setForgotPassword] = useState(false); const [resetIdentifier, setResetIdentifier] = useState('')
-  const submitLogin = async (event: FormEvent) => { event.preventDefault(); setError(''); try { await onLogin(username, password) } catch (loginError) { setError(loginError instanceof Error ? loginError.message : 'Unable to sign in.') } }
+  const [signingIn, setSigningIn] = useState(false)
+  const submitLogin = async (event: FormEvent) => {
+    event.preventDefault()
+    if (signingIn) return
+    setSigningIn(true)
+    setError('')
+    try {
+      await onLogin(username, password)
+    } catch (loginError) {
+      setError(loginError instanceof Error ? loginError.message : 'Unable to sign in.')
+    } finally {
+      setSigningIn(false)
+    }
+  }
   const submitForgotPassword = async (event: FormEvent) => { event.preventDefault(); setError(''); try { const response = await fetch(`${API}/auth/forgot-password`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: resetIdentifier }) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Unable to reset password.'); setNotice(data.message); setForgotPassword(false); setResetIdentifier('') } catch (resetError) { setError(resetError instanceof Error ? resetError.message : 'Unable to send reset request.') } }
-  return <div className="auth-page"><button className="auth-back" onClick={onBack}>← Back to welcome</button><div className="auth-card"><div className="auth-logo"><img src={BRAND_LOGO} alt="RIHLA Travel Agency" /></div><span className="eyebrow">{forgotPassword ? 'Password recovery' : 'Secure workspace access'}</span><h1>{forgotPassword ? 'Forgot password' : 'Welcome back'}</h1><p>{forgotPassword ? 'Enter your username or email and we will guide the reset request.' : 'Sign in to your assigned travel operations dashboard.'}</p>{error && <div className="auth-error">{error}</div>}{notice && <div className="auth-success">{notice}</div>}{forgotPassword ? <form onSubmit={submitForgotPassword}><label><span>Username or email</span><input required value={resetIdentifier} onChange={event => setResetIdentifier(event.target.value)} /></label><button className="primary auth-submit" type="submit">Send reset request <span>→</span></button><button className="auth-switch" type="button" onClick={() => { setForgotPassword(false); setError('') }}>Back to login</button></form> : <form onSubmit={submitLogin}><label><span>Username</span><input required autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} /></label><label><span>Password</span><div className="password-input"><input required type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{showPassword && <path d="m4 4 16 16" />}</svg></button></div></label><button className="primary auth-submit" type="submit">Login <span>→</span></button></form>}{!forgotPassword && <button className="auth-switch" type="button" onClick={() => { setForgotPassword(true); setError('') }}>Forgot password?</button>}</div></div>
+  return <div className="auth-page"><button className="auth-back" disabled={signingIn} onClick={onBack}>← Back to welcome</button><div className="auth-card"><div className="auth-logo"><img src={BRAND_LOGO} alt="RIHLA Travel Agency" /></div><span className="eyebrow">{forgotPassword ? 'Password recovery' : 'Secure workspace access'}</span><h1>{forgotPassword ? 'Forgot password' : 'Welcome back'}</h1><p>{forgotPassword ? 'Enter your username or email and we will guide the reset request.' : 'Sign in to your assigned travel operations dashboard.'}</p>{error && <div className="auth-error">{error}</div>}{notice && <div className="auth-success">{notice}</div>}{forgotPassword ? <form onSubmit={submitForgotPassword}><label><span>Username or email</span><input required value={resetIdentifier} onChange={event => setResetIdentifier(event.target.value)} /></label><button className="primary auth-submit" type="submit">Send reset request <span>→</span></button><button className="auth-switch" type="button" onClick={() => { setForgotPassword(false); setError('') }}>Back to login</button></form> : <form onSubmit={submitLogin} aria-busy={signingIn}><label><span>Username</span><input required autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} /></label><label><span>Password</span><div className="password-input"><input required type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{showPassword && <path d="m4 4 16 16" />}</svg></button></div></label><button className="primary auth-submit" type="submit" disabled={signingIn}>{signingIn ? 'Connecting…' : 'Login'} <span>→</span></button></form>}{!forgotPassword && <button className="auth-switch" type="button" disabled={signingIn} onClick={() => { setForgotPassword(true); setError('') }}>Forgot password?</button>}</div></div>
 }
 type ChartSlice = { label: string; value: number; color: string }
 function DonutChart({ title, items, centerValue, centerLabel }: { title: string; items: ChartSlice[]; centerValue: string; centerLabel: string }) {

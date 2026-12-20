@@ -1,13 +1,10 @@
-.app,
-.landing {
+.app {
   --brand: #bb4907;
   --brand-hover: #943403;
   --brand-soft: #fff2e7;
   --brand-line: #ffcfab;
   --ink: #272124;
   --line: #ece6e2;
-}
-.app {
   background: radial-gradient(ellipse at 98% 16%, #f4e8dd, transparent 36%),
     radial-gradient(ellipse at 20% 95%, #f9efe6, transparent 38%),
     linear-gradient(145deg,#fff 38%,#f6f8fc);

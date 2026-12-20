@@ -1,9 +1,8 @@
 .landing {
-  --landing-ink: var(--ink);
-  --landing-dark: #321e17;
-  --landing-accent: var(--brand-line);
-  --landing-paper: var(--brand-soft);
-  --landing-line: var(--line);
+  --landing-ink: #20130c;
+  --landing-orange: #ec5f0a;
+  --landing-paper: #fff;
+  --landing-line: #ec5f0a33;
   --landing-gutter: clamp(20px, 5vw, 72px);
   min-height: 100vh;
   color: var(--landing-ink);
@@ -108,12 +107,12 @@
 }
 
 .landing-header button {
-  background: var(--brand);
-  color: #fffdf6;
+  background: var(--landing-orange);
+  color: var(--landing-ink);
 }
 
 .landing-header button:hover {
-  background: var(--brand-hover);
+  background: #ec5f0acc;
 }
 
 .landing-hero {
@@ -122,8 +121,8 @@
   min-height: 550px;
   overflow: hidden;
   border-radius: 18px;
-  background: var(--landing-dark);
-  color: #fffdf6;
+  background: var(--landing-orange);
+  color: var(--landing-ink);
 }
 
 .hero-copy {
@@ -135,7 +134,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--landing-accent);
+  color: inherit;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .09em;
@@ -166,13 +165,13 @@
 
 .hero-copy h1 em {
   display: block;
-  color: var(--landing-accent);
+  color: var(--landing-paper);
   font-weight: 400;
 }
 
 .hero-copy p {
   max-width: 43ch;
-  color: var(--landing-paper);
+  color: inherit;
   font-size: 15px;
   line-height: 1.75;
 }
@@ -186,18 +185,18 @@
 
 .landing-hero-actions a:first-child,
 .landing-contact a {
-  background: var(--landing-accent);
+  background: var(--landing-paper);
   color: var(--landing-ink);
 }
 
 .landing-hero-actions a:first-child:hover,
 .landing-contact a:hover {
-  background: var(--landing-paper);
+  background: #ffffffd9;
 }
 
 .landing-hero-actions a:last-child {
-  border-color: #ffffff65;
-  color: #fffdf6;
+  border-color: currentColor;
+  color: var(--landing-ink);
 }
 
 .landing-hero-actions a:last-child:hover {
@@ -208,7 +207,7 @@
   display: grid;
   place-items: center;
   padding: clamp(32px, 6vw, 88px);
-  background: radial-gradient(ellipse at center, var(--paper), var(--landing-paper) 68%, var(--landing-accent));
+  background: radial-gradient(ellipse at center, var(--landing-paper) 55%, #ec5f0a26);
 }
 
 .landing-logo-panel img {
@@ -226,7 +225,7 @@
   margin: 0 0 clamp(26px, 4vw, 52px);
   overflow: hidden;
   border-radius: 14px;
-  background: var(--landing-dark);
+  background: var(--landing-ink);
   color: #fffdf6;
   isolation: isolate;
 }
@@ -266,7 +265,7 @@
 .landing-hajj-photo figcaption span {
   display: block;
   margin-top: 5px;
-  color: var(--landing-accent);
+  color: var(--landing-paper);
   font: 600 12px/1.4 Inter, 'Segoe UI', sans-serif;
 }
 
@@ -292,7 +291,7 @@
 }
 
 .landing-services-heading p {
-  color: var(--brand-hover);
+  color: var(--landing-ink);
   font-size: clamp(17px, 2.1vw, 24px);
 }
 
@@ -322,7 +321,7 @@
   flex: 0 0 42px;
   height: 42px;
   border-radius: 8px;
-  background: var(--brand-soft);
+  background: #ec5f0a1a;
   font-size: 19px;
 }
 
@@ -350,13 +349,13 @@
   gap: 22px;
   padding: clamp(25px, 4vw, 52px);
   border-radius: 14px;
-  background: var(--landing-dark);
-  color: #fffdf6;
+  background: var(--landing-orange);
+  color: var(--landing-ink);
 }
 
 .landing-contact p {
   margin-top: 10px;
-  color: var(--landing-paper);
+  color: inherit;
 }
 
 .landing-footer {
