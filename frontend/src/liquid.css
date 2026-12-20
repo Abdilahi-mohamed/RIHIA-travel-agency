@@ -144,6 +144,13 @@
 .insights h3 { font-size: 15px; margin: 0; color: #37271f }
 .metrics h3,.activity-head,.balances { display: flex; align-items: center; justify-content: space-between; gap: 6px }
 .metrics h3 { font-size: 14px }
+.payment-counts { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px }
+.payment-counts span { padding:5px 8px; border-radius:8px; font-size:12px; color:#146551; background:#e6f6f1 }
+.payment-counts span + span { color:#9b390e; background:#fff0e1 }
+.payment-counts b { margin-left:3px; font-variant-numeric:tabular-nums }
+@media (max-width:520px) {
+  .payment-counts span { display:flex; justify-content:space-between; width:100% }
+}
 .metrics h3 > * {
   display: grid;
   place-items: center;
