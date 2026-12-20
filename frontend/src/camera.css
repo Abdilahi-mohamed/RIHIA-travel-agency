@@ -19,13 +19,61 @@
   margin: 0 0 12px;
 }
 
-.camera-dialog :is(video, canvas):not([hidden]) {
+.camera-dialog video:not([hidden]) {
   display: block;
   width: 100%;
   max-height: 62dvh;
   object-fit: contain;
   background: #171717;
   border-radius: 10px;
+}
+
+.camera-photo-frame {
+  position: relative;
+  overflow: hidden;
+  margin-inline: auto;
+  border-radius: 10px;
+}
+
+.camera-photo-frame canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.camera-crop-selection {
+  position: absolute;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 60%);
+  outline: 2px solid white;
+  pointer-events: none;
+}
+
+.camera-crop-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.camera-dialog .camera-crop-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.camera-dialog .camera-crop-controls input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  accent-color: var(--brand);
 }
 
 .camera-actions {

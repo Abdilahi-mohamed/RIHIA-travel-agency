@@ -8,6 +8,10 @@ type CameraProps = {
   onCapture: (file: File) => void
 }
 
+const cropEdges = ['top', 'right', 'bottom', 'left'] as const
+const oppositeEdge = { top: 'bottom', right: 'left', bottom: 'top', left: 'right' } as const
+const emptyCrop = { top: 0, right: 0, bottom: 0, left: 0 }
+
 export default function CameraCapture(props: CameraProps) {
   const [open, setOpen] = useState(false)
   return <>
@@ -26,7 +30,8 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [encoding, setEncoding] = useState(false)
-  const [photo, setPhoto] = useState<File>()
+  const [photo, setPhoto] = useState<{ file: File; width: number; height: number }>()
+  const [crop, setCrop] = useState<typeof emptyCrop>()
   const [requestedFacingMode, setRequestedFacingMode] = useState<CameraProps['facingMode']>()
   const [activeFacingMode, setActiveFacingMode] = useState<CameraProps['facingMode']>()
   const [torchSupported, setTorchSupported] = useState(false)
@@ -142,7 +147,43 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
         setError('Could not save the image within the 5 MB limit. Try taking it again.')
         return
       }
-      setPhoto(new File([blob], filename, { type: 'image/jpeg' }))
+      setPhoto({ file: new File([blob], filename, { type: 'image/jpeg' }), width: frame.width, height: frame.height })
+    }, 'image/jpeg', 0.9)
+  }
+
+  function usePhoto() {
+    if (!photo) return
+    if (!crop || cropEdges.every(edge => crop[edge] === 0)) {
+      onCapture(photo.file)
+      onClose()
+      return
+    }
+
+    const frame = canvas.current!
+    const left = Math.round(frame.width * crop.left / 100)
+    const top = Math.round(frame.height * crop.top / 100)
+    const width = Math.max(1, Math.round(frame.width * (100 - crop.right) / 100) - left)
+    const height = Math.max(1, Math.round(frame.height * (100 - crop.bottom) / 100) - top)
+    const cropped = document.createElement('canvas')
+    cropped.width = width
+    cropped.height = height
+    const context = cropped.getContext('2d')
+    if (!context) {
+      setError('Could not crop the image. You can keep the original photo.')
+      return
+    }
+    context.drawImage(frame, left, top, width, height, 0, 0, width, height)
+    setEncoding(true)
+    setError('')
+    cropped.toBlob(blob => {
+      setEncoding(false)
+      if (!dialog.current?.open) return
+      if (!blob || blob.size > 5 * 1024 * 1024) {
+        setError('Could not save the cropped image. Adjust the crop or keep the original photo.')
+        return
+      }
+      onCapture(new File([blob], filename, { type: 'image/jpeg' }))
+      onClose()
     }, 'image/jpeg', 0.9)
   }
 
@@ -154,15 +195,30 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     {!ready && !error && <p role="status">Starting camera…</p>}
     {error && <p role="alert">{error}</p>}
     <video ref={video} muted playsInline hidden={!ready || !!photo} onPlaying={() => setReady(true)} />
-    <canvas ref={canvas} hidden={!photo} role="img" aria-label={`Captured ${subject.toLowerCase()}`} />
+    <div className="camera-photo-frame" hidden={!photo} style={photo && { maxWidth: `${(crop ? 45 : 62) * photo.width / photo.height}dvh` }}>
+      <canvas ref={canvas} role="img" aria-label={`Captured ${subject.toLowerCase()}`} />
+      {crop && <div className="camera-crop-selection" aria-hidden="true" style={{
+        inset: cropEdges.map(edge => `${crop[edge]}%`).join(' '),
+      }} />}
+    </div>
+    {crop && <fieldset className="camera-crop-controls" disabled={encoding}>
+      <legend>Adjust crop edges</legend>
+      {cropEdges.map(edge => <label key={edge}>
+        <span>{edge}</span>
+        <input type="range" min={0} max={95 - crop[oppositeEdge[edge]]} value={crop[edge]}
+          onChange={event => setCrop({ ...crop, [edge]: event.currentTarget.valueAsNumber })} />
+      </label>)}
+    </fieldset>}
     <div className="camera-actions">
       <button type="button" className="secondary" onClick={onClose}>Cancel</button>
       {photo ? <>
-        <button type="button" className="secondary" onClick={() => setPhoto(undefined)}>Retake</button>
-        <button type="button" className="primary" onClick={() => {
-          onCapture(photo)
-          onClose()
-        }}>Use photo</button>
+        {crop ? <button type="button" className="secondary" disabled={encoding} onClick={() => { setCrop(undefined); setError('') }}>
+          Cancel crop
+        </button> : <>
+          <button type="button" className="secondary" onClick={() => { setPhoto(undefined); setError('') }}>Retake</button>
+          <button type="button" className="secondary" onClick={() => setCrop(emptyCrop)}>Crop</button>
+        </>}
+        <button type="button" className="primary" disabled={encoding} onClick={usePhoto}>{crop ? 'Use cropped photo' : 'Use photo'}</button>
       </> : <>
         {(ready || (requestedFacingMode && error)) && <button type="button" className="secondary" disabled={encoding || settingTorch} onClick={switchCamera}>
           {currentFacingMode === 'user' ? 'Switch to rear camera' : 'Switch to front camera'}
