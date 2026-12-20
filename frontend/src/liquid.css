@@ -1,12 +1,8 @@
 .app {
-  --brand: #bb4907;
-  --brand-hover: #943403;
-  --brand-soft: #fff2e7;
-  --brand-line: #ffcfab;
   --ink: #272124;
   --line: #ece6e2;
-  background: radial-gradient(ellipse at 98% 16%, #f4e8dd, transparent 36%),
-    radial-gradient(ellipse at 20% 95%, #f9efe6, transparent 38%),
+  background: radial-gradient(ellipse at 98% 16%, #fff2e9, transparent 36%),
+    radial-gradient(ellipse at 20% 95%, #fff7f2, transparent 38%),
     linear-gradient(145deg,#fff 38%,#f6f8fc);
 }
 .app main { background: transparent }
@@ -16,27 +12,13 @@
   border-bottom: 1px solid white;
 }
 .app .sidebar {
-  isolation: isolate;
-  color: #482006;
-  border: 1px solid #fff9;
-  background: radial-gradient(ellipse at 0 0,#92502bc9, transparent 55%),
-    linear-gradient(155deg,#4a2c20,#321e17 52%,#673719);
-  box-shadow: inset 1px 1px 5px #ffecd673, 8px 8px 32px #49211020;
-  backdrop-filter: blur(24px);
+  color: var(--brand-ink);
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  box-shadow: 8px 8px 32px #ec5f0a20;
 }
 @media (min-width:651px) {
   .app .sidebar { top: 12px; margin: 12px 0 12px 12px; width: auto; height: calc(100dvh - 24px); border-radius: 26px }
-}
-.app .sidebar::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  opacity: .22;
-  pointer-events: none;
-  background: radial-gradient(ellipse 125% 54% at -26% 33%, transparent 73%, #fff2 90%, #fff7 91%, transparent 92%),
-    radial-gradient(ellipse 130% 49% at 125% 95%, #fff1 65%, #fff6 77%, #fff1 78%, transparent 93%);
-  background-size: 100% 115%;
 }
 .app .sidebar .manager {
   background: #fff2;
@@ -44,19 +26,19 @@
   border-radius: 18px;
   box-shadow: inset 0 1px 2px #fff4, 0 6px 18px #ae440712;
 }
-.app .sidebar :is(button,small,.upload,.sidebar-icon) { color: #fff8ef }
+.app .sidebar :is(button,small,.upload,.sidebar-icon) { color: var(--brand-ink) }
 .app .sidebar .upload { background: #ffffff19; border-color: #fffc }
 .app .sidebar-footer { border-color: #fff7 }
 .app .sidebar :is(nav,.sidebar-footer) button {
-  background: linear-gradient(#ffffff18,#ffffff09);
+  background: transparent;
   border: 1px solid #ffffff17;
   border-radius: 14px;
   font-weight: 600;
 }
 .app .sidebar :is(nav,.sidebar-footer) button:hover { background: #ffffff30; transform: translateX(3px) }
 .app .sidebar :is(nav,.sidebar-footer) button.active {
-  color: #a53b00;
-  background: linear-gradient(120deg,white,#ffdfbf);
+  color: var(--brand-ink);
+  background: white;
   border-color: white;
   box-shadow: 0 5px 16px #9e3a0021, inset 0 -2px 4px #ffe1c6;
 }
@@ -69,8 +51,8 @@
   backdrop-filter: blur(16px);
 }
 .app .primary {
-  color: white;
-  background: linear-gradient(#da580b,#b93d00);
+  color: var(--brand-ink);
+  background: var(--brand);
   border-radius: 12px;
   box-shadow: inset 0 1px 2px #fff6, 0 5px 12px #dd55022b;
 }
@@ -121,12 +103,10 @@
 .photo-picker .photo-button:is(:hover,:focus-within) { border-color: var(--brand); background: var(--brand-soft) }
 @media (prefers-reduced-motion: no-preference) {
   .app main > .content,.traveler-photo { animation: arrive .36s ease-out both }
-  .app .sidebar::before { animation: ripple 12s ease-in-out infinite alternate }
 }
 @keyframes arrive { from { opacity: 0; transform: translateY(9px) } }
-@keyframes ripple { to { background-position: 0 100% } }
 
-.app .sidebar .manager-account-button,.app .sidebar .manager small,.app .sidebar-footer small { color: #fff6e9 }
+.app .sidebar .manager-account-button,.app .sidebar .manager small,.app .sidebar-footer small { color: var(--brand-ink) }
 .app .sidebar .sidebar-footer-logo { background: white; border-radius: 5px }
 .insights,.metrics,.graphs { display: grid; gap: 18px; min-width: 0 }
 .insights { grid-template-columns: minmax(0,1fr) }
@@ -174,12 +154,12 @@
 .gridline { position:absolute; width:100%; border-top:1px dashed #e9e3de }
 .gridline small { position:absolute; right:102%; top:-7px; font-size:10px }
 .column { flex:1; position:relative; display:flex; align-items:end; justify-content:center }
-.column div { width:57%; border-radius:5px 5px 0 0; background:linear-gradient(90deg,#a7490f,#ed9444 60%,#bf550e); transform-origin:bottom }
+.column div { width:57%; border-radius:5px 5px 0 0; background:linear-gradient(90deg,var(--brand),#ff9a5c 60%,var(--brand)); transform-origin:bottom }
 .column small { position:absolute; top:105%; font-size:11px }
 .column:is(:hover,:focus) { z-index:2; background:#b9792920 }
 .column:is(:hover,:focus)::after {
   content: attr(aria-label); position:absolute; top:0; width:124px; padding:9px; color:white;
-  border-radius:9px; background:#412719; font-size:12px; line-height:1.5;
+  border-radius:9px; background:var(--brand-hover); font-size:12px; line-height:1.5;
 }
 .column:nth-child(-n+9)::after { left:0 }
 .column:nth-last-child(-n+5)::after { right:0 }
@@ -239,7 +219,7 @@
 .report-sheet table { width:100%; min-width:0; border-collapse:collapse; font-variant-numeric:tabular-nums }
 .report-sheet :is(th,td) { padding:16px 9px; text-align:right; font-size:13px; color:#39291f; border-bottom:1px solid #ede5de; white-space:normal }
 .report-sheet th:first-child { text-align:left }
-.report-sheet thead th { background:#573321; color:white; font-size:12px; text-transform:none; letter-spacing:0 }
+.report-sheet thead th { background:var(--brand); color:var(--brand-ink); font-size:12px; text-transform:none; letter-spacing:0 }
 .report-sheet tbody th { background:transparent; text-transform:none; letter-spacing:0 }
 .report-sheet tbody tr:last-child > * { background:#f9efe5; font-weight:700 }
 @media screen and (max-width:1050px) {
@@ -247,8 +227,8 @@
   .report-sheet thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
   .report-sheet :is(table,tbody,tr,tbody th) { display:block; width:100% }
   .report-sheet tbody tr { margin-bottom:14px; border:1px solid #e7dbd2; border-radius:14px; overflow:hidden }
-  .report-sheet tbody th { background:#573321; color:white; padding:12px }
-  .report-sheet tbody tr:last-child th { color:#573321 }
+  .report-sheet tbody th { background:var(--brand); color:var(--brand-ink); padding:12px }
+  .report-sheet tbody tr:last-child th { color:var(--brand-hover) }
   .report-sheet td { display:flex; justify-content:space-between; padding:10px 12px }
   .report-sheet td::before { content:attr(data-label); color:#695a50 }
 }
@@ -262,8 +242,8 @@
   .report-stats strong { font-size:15px }
 }
 .report-periods { display:flex; padding:4px; background:#eee4dc; border-radius:14px; gap:3px; margin-right:auto }
-.report-periods button { border:none; background:transparent; color:#653c28; font-weight:600; border-radius:10px; padding:10px 15px; cursor:pointer; font-size:13px }
-.report-periods button[aria-pressed=true] { color:white; background:linear-gradient(140deg,#814522,#462416); box-shadow:0 3px 8px #5a2d1930 }
+.report-periods button { border:none; background:transparent; color:var(--brand-hover); font-weight:600; border-radius:10px; padding:10px 15px; cursor:pointer; font-size:13px }
+.report-periods button[aria-pressed=true] { color:var(--brand-ink); background:var(--brand); box-shadow:0 3px 8px #ec5f0a30 }
 .report-scroll + .report-scroll { margin-top:24px }
 .report-tools input[type=number] { width:96px }
 @media (max-width:420px) {
@@ -281,7 +261,7 @@
 .balances button { text-align:left; background:transparent; color:inherit; font-size:inherit; padding:6px; border-radius:10px }
 .payment-counts button:hover,.balances button:hover { box-shadow:0 0 0 1px #c16528; transform:translateY(-1px) }
 .payment-list { width:min(560px,94vw); padding:0; border:none; color:var(--ink); border-radius:22px; box-shadow:0 22px 80px #2b170f38 }
-.payment-list::backdrop { background:#2f1c1759; backdrop-filter:blur(5px) }
+.payment-list::backdrop { background:#20130c59; backdrop-filter:blur(5px) }
 .payment-body { display:flex; flex-direction:column; gap:16px; padding:clamp(16px,4vw,26px); max-height:82dvh }
 .payment-body h2 { margin:5px 0 0; font-size:20px }
 .payment-body .secondary { font-size:17px }

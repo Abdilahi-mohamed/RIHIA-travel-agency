@@ -311,7 +311,7 @@ function App() {
   const registrationListType: RegistrationType | null = view === 'cumrah' || view === 'hajj' || view === 'visitors' ? view : view === 'registration-detail' ? selectedRegistration?.type || null : null
   return <div className={`app ${dashboard}`}>
     <aside className={mobileNav ? 'sidebar open' : 'sidebar'}>
-      <div className="manager"><img src={profile || `https://ui-avatars.com/api/?name=${encodeURIComponent(authUser.fullName)}&background=a55704&color=fff`} alt={authUser.fullName} /><div><button className="manager-account-button" onClick={openAccountForm}>{authUser.fullName}</button>{authUser.role === 'superadmin' && <small>Super Admin</small>}</div>{dashboard === 'hargeisa' && <label className="upload">Edit<input type="file" accept="image/*" onChange={event => uploadProfile(event.target.files?.[0])} /></label>}<button className="close-nav" aria-label="Close navigation" onClick={() => setMobileNav(false)}>×</button></div>
+      <div className="manager"><img src={profile || `https://ui-avatars.com/api/?name=${encodeURIComponent(authUser.fullName)}&background=ec5f0a&color=20130c`} alt={authUser.fullName} /><div><button className="manager-account-button" onClick={openAccountForm}>{authUser.fullName}</button>{authUser.role === 'superadmin' && <small>Super Admin</small>}</div>{dashboard === 'hargeisa' && <label className="upload">Edit<input type="file" accept="image/*" onChange={event => uploadProfile(event.target.files?.[0])} /></label>}<button className="close-nav" aria-label="Close navigation" onClick={() => setMobileNav(false)}>×</button></div>
       <nav aria-label="Workspace">
         <button className={view === 'overview' ? 'active' : ''} onClick={() => { setView('overview'); setMobileNav(false) }}><SidebarIcon name="overview" />Overview</button>
         {navItems.map(item => <button key={item} className={view === item || view === `new-${item}` || registrationListType === item ? 'active' : ''} onClick={() => { setView(item); setMobileNav(false) }}><SidebarIcon name={item} />{labels[item]} Registrations</button>)}
@@ -742,7 +742,7 @@ function Overview({ stats }: { stats: Stats }) {
         <div className="meter" key={ratio}>
           <svg viewBox="0 0 220 113" aria-hidden="true">
             {Array.from({length: 40}, (_,i) => <rect key={i} x="107.4" y="6" width="5.2" height="26" rx="2.6"
-              transform={`rotate(${-88+i*176/39} 110 110)`} fill={i < Math.round(ratio*40) ? '#cf671f' : '#e4ded9'}
+              transform={`rotate(${-88+i*176/39} 110 110)`} fill={i < Math.round(ratio*40) ? 'var(--brand)' : '#e4ded9'}
               style={{animationDelay: 200+i*24+'ms'}}/>)}
           </svg>
           <strong>{(ratio*100).toFixed(1)}%</strong>
@@ -756,7 +756,7 @@ function Overview({ stats }: { stats: Stats }) {
     </div>
     {filter && <PaymentList filter={filter} dismiss={() => setFilter(null)}/>}
     <DonutChart title="Registration distribution" centerValue={stats.total.toLocaleString()} centerLabel="registrations"
-      items={types.map((type,i) => ({label: labels[type], value: stats.byType.find(row => row.type === type)?.count || 0, color: ['#c6611e','#227c71','#694536'][i]}))}/>
+      items={types.map((type,i) => ({label: labels[type], value: stats.byType.find(row => row.type === type)?.count || 0, color: ['var(--brand)','#227c71','#b34400'][i]}))}/>
   </section>
 }
 
@@ -1165,12 +1165,12 @@ function FlightCardArtwork() {
       </svg>
       <svg className="flight-card-airplane" viewBox="0 0 260 130" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="m138 56-30-24 10-2 38 21z" fill="#d6d3d1" />
-        <path d="m108 32-4-4 4-1 4 4z" fill="#92400e" />
-        <path d="m68 74-20-31 13-1 26 26z" fill="#b45309" />
-        <path d="m68 74-20-31 6-.5 21 28.5z" fill="#78350f" />
+        <path d="m108 32-4-4 4-1 4 4z" fill="var(--brand-hover)" />
+        <path d="m68 74-20-31 13-1 26 26z" fill="var(--brand)" />
+        <path d="m68 74-20-31 6-.5 21 28.5z" fill="var(--brand)" />
         <path d="m65 76-20-4 6-3 24 3zm3 3-16 5 5 2 19-6z" fill="#e7e5e4" />
         <path d="M58 76c0 0 97-28 156-42 14-3 24-1 27 4 2 4-7 11-23 16-56 17-144 32-158 30-5-1-5-7-2-8Z" fill={`url(#${fuselageGradient})`} />
-        <path d="M76 74c46-12 102-28 150-38 2 1 2 2-1 3-47 11-103 26-149 37z" fill="#92400e" />
+        <path d="M76 74c46-12 102-28 150-38 2 1 2 2-1 3-47 11-103 26-149 37z" fill="var(--brand-hover)" />
         <path d="m222 36.5 9-1.5c3 .5 4 2.5 2 4l-10 1.5z" fill="#292524" />
         <g fill="#44403c" opacity=".75">
           <circle cx="105" cy="64" r="1.2" /><circle cx="112" cy="62" r="1.2" /><circle cx="119" cy="60" r="1.2" />
@@ -1181,7 +1181,7 @@ function FlightCardArtwork() {
         </g>
         <path d="m148 61-52 28 15 2 61-33z" fill={`url(#${wingGradient})`} />
         <path d="m103 88 55-28" stroke="#a8a29e" strokeWidth=".8" />
-        <path d="m96 89-7-7 5-1 7 7z" fill="#92400e" />
+        <path d="m96 89-7-7 5-1 7 7z" fill="var(--brand-hover)" />
         <path d="m138 71 16-4c4-1 6 5 2 7l-16 4c-4 1-5-6-2-7Z" fill="#a8a29e" />
         <ellipse cx="156" cy="70.5" rx="2.2" ry="3.5" transform="rotate(-15 156 70.5)" fill="#292524" />
         <defs>
