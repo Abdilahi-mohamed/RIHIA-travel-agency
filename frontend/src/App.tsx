@@ -301,7 +301,7 @@ function App() {
     <main key={view}>
       <header><button className="mobile-toggle" onClick={() => setMobileNav(true)}>☰</button><div><div className="crumb">{authUser.role === 'superadmin' ? 'Admin dashboard · Hargeisa' : dashboard}</div><h1>{view === 'reports' ? 'Report' : view === 'overview' ? `${authUser.fullName}, welcome back` : view === 'registration-detail' ? `${labels[selectedRegistration?.type || 'cumrah']} Registration Details` : view === 'flight-manage' ? `${labels[selectedFlightGroup?.type || 'cumrah']} Flight Group` : view === 'flights' ? 'Flights' : view === 'recycle' ? 'Recycle Bin' : view === 'users' ? 'Created users' : view === 'new-user' ? 'Create user' : view === 'edit-user' ? 'Update user' : view === 'edit-account' ? 'Update profile' : view === 'change-user-password' ? 'Change password' : view.startsWith('new-') ? `${editing ? 'Edit' : 'Register'} ${labels[view.replace('new-', '') as RegistrationType]}` : `${labels[view as RegistrationType]} Registrations`}</h1></div><div className="header-actions"><span className="date">{new Date().toLocaleDateString()}</span></div></header>
       {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
-      {view === 'overview' ? <Dashboard />
+      {view === 'overview' ? <Dashboard onSignIn={logout} />
         : view === 'reports' ? <Reports />
         : view === 'flights' ? null
           : view === 'recycle' ? <RecycleBin records={deletedRecords} restore={restore} permanentlyDelete={permanentlyDelete} />
@@ -602,19 +602,31 @@ type PaymentFilter = { status: 'paid' | 'unpaid'; type?: RegistrationType }
 type PaymentRow = Pick<Registration, '_id' | 'registrationNumber' | 'fullName' | 'phone' | 'date' | 'moneyAmount'> & { type: RegistrationType }
 
 function useDashboardData<T>(path: string) {
-  const [result, setResult] = useState<{ data?: T; failed?: boolean }>({})
+  const [result, setResult] = useState<{ data?: T; failed?: boolean; sessionExpired?: boolean }>({})
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
     async function load() {
-      const response = await fetch(API + path, {
-        headers: { Authorization: 'Bearer ' + localStorage.getItem('cabiir-token') },
-        signal, cache: 'no-store'
-      })
-      if (!response.ok) throw new Error()
-      const data = await response.json()
-      if (!signal.aborted) setResult({ data })
+      for (const delay of [0, 1000, 2500, 5000]) {
+        if (delay) await new Promise(resolve => window.setTimeout(resolve, delay))
+        if (signal.aborted) return
+        const response = await fetch(API + path, {
+          headers: { Authorization: 'Bearer ' + localStorage.getItem('cabiir-token') },
+          signal, cache: 'no-store'
+        }).catch(() => null)
+        if (signal.aborted) return
+        if (!response || [502, 503, 504].includes(response.status)) continue
+        if (response.status === 401) {
+          setResult({ sessionExpired: true })
+          return
+        }
+        if (!response.ok) break
+        const data = await response.json()
+        if (!signal.aborted) setResult({ data })
+        return
+      }
+      if (!signal.aborted) setResult({ failed: true })
     }
     load().catch(() => { if (!signal.aborted) setResult({ failed: true }) })
     return () => controller.abort()
@@ -622,8 +634,9 @@ function useDashboardData<T>(path: string) {
   return { ...result, retry: () => { setResult({}); setAttempt(n => n + 1) } }
 }
 
-function Dashboard() {
-  const { data, failed, retry } = useDashboardData<Stats>('/overview')
+function Dashboard({ onSignIn }: { onSignIn: () => void }) {
+  const { data, failed, sessionExpired, retry } = useDashboardData<Stats>('/overview')
+  if (sessionExpired) return <section className="content insights"><article role="alert">Your session has expired. <button className="secondary" onClick={onSignIn}>Sign in again</button></article></section>
   if (failed) return <section className="content insights"><article role="alert">Could not load dashboard data. <button className="secondary" onClick={retry}>Retry</button></article></section>
   if (data) return <Overview stats={data}/>
   return <section className="content insights dashboard-loading" role="status" aria-label="Loading dashboard" aria-busy="true">
@@ -638,7 +651,7 @@ function PaymentList({ filter, dismiss }: { filter: PaymentFilter; dismiss: () =
   const [query, setQuery] = useState('')
   const params = new URLSearchParams({ status: filter.status })
   if (filter.type) params.set('type', filter.type)
-  const { data, failed, retry } = useDashboardData<PaymentRow[]>('/overview/registrations?' + params)
+  const { data, failed, sessionExpired, retry } = useDashboardData<PaymentRow[]>('/overview/registrations?' + params)
   useEffect(() => {
     const element = dialog.current!
     element.showModal()
@@ -657,7 +670,8 @@ function PaymentList({ filter, dismiss }: { filter: PaymentFilter; dismiss: () =
         </div>
         <button className="secondary" onClick={dismiss} aria-label="Close list">×</button>
       </div>
-      {failed ? <p role="alert">Could not load registrations. <button className="secondary" onClick={retry}>Retry</button></p>
+      {sessionExpired ? <p role="alert">Your session has expired. Sign in again to view registrations.</p>
+        : failed ? <p role="alert">Could not load registrations. <button className="secondary" onClick={retry}>Retry</button></p>
         : !matches ? <div role="status" aria-label="Loading registrations" className="dashboard-loading"><i/><i/><i/></div>
         : <>
           <input type="search" placeholder="Search name, phone, ID or service" aria-label="Search registrations" value={query} onChange={e => setQuery(e.target.value)}/>
