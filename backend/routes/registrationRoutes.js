@@ -4,6 +4,7 @@ const {
   createRegistrationHandlers,
   flights,
   payment,
+  paymentRegistrations,
   overview
 } = require('../controllers/registrationController');
 
@@ -23,6 +24,7 @@ const createRegistrationRoutes = passportUpload => {
   router.get('/flights', requireAuth, flights);
   router.patch('/:type/:id/payment', requireAuth, payment);
   router.get('/overview', requireAuth, overview);
+  router.get('/overview/registrations', requireAuth, paymentRegistrations);
   return router;
 };
 

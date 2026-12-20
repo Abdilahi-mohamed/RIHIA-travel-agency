@@ -180,6 +180,27 @@ const payment = async (req, res, next) => {
   }
 };
 
+const paymentRegistrations = async (req, res, next) => {
+  try {
+    const { status, type } = req.query;
+    if (!['paid', 'unpaid'].includes(status) ||
+        (type !== undefined && !Object.keys(models).includes(type))) {
+      return res.status(400).json({ message: 'Invalid payment filter.' });
+    }
+    const services = type ? [type] : Object.keys(models);
+    const filter = status === 'paid' ? { paid: true } : { paid: { $ne: true } };
+    const groups = await Promise.all(services.map(async service => {
+      const rows = await models[service].find(filter)
+        .select('registrationNumber fullName phone date moneyAmount').lean();
+      return rows.map(row => ({ ...row, type: service }));
+    }));
+    res.set('Cache-Control', 'private, no-store');
+    res.json(groups.flat().sort((a, b) => (b.registrationNumber || 0) - (a.registrationNumber || 0)));
+  } catch (error) {
+    next(error);
+  }
+};
+
 const overview = async (req, res, next) => {
   try {
     const period = req.query.month;
@@ -246,4 +267,4 @@ const overview = async (req, res, next) => {
   }
 };
 
-module.exports = { createRegistrationHandlers, flights, payment, overview };
+module.exports = { createRegistrationHandlers, flights, payment, overview, paymentRegistrations };
