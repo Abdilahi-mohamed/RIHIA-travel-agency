@@ -31,6 +31,11 @@ const deletedSchema = new mongoose.Schema({
 
 const RegistrationCounter = mongoose.models.RegistrationCounter ||
   mongoose.model('RegistrationCounter', registrationCounterSchema, 'registrationCounters');
+const FlightGroupId = mongoose.models.FlightGroupId ||
+  mongoose.model('FlightGroupId', new mongoose.Schema(
+    { _id: String, flightNumber: { type: Number, required: true, unique: true } },
+    { versionKey: false }
+  ), 'flightGroupIds');
 const DeletedRecord = mongoose.models.DeletedRecord ||
   mongoose.model('DeletedRecord', deletedSchema, 'deletedRecords');
 const models = {
@@ -42,4 +47,4 @@ const models = {
     mongoose.model('VisitorRegistration', registrationSchema, 'visitorRegistrations')
 };
 
-module.exports = { models, RegistrationCounter, DeletedRecord };
+module.exports = { models, RegistrationCounter, FlightGroupId, DeletedRecord };

@@ -16,8 +16,7 @@ const recycleBinRoutes = require('./routes/recycleBinRoutes');
 const createManagerRoutes = require('./routes/managerRoutes');
 const User = require('./models/user');
 const {
-  initializeRegistrationNumbers,
-  compactRegistrationNumbers
+  initializeRegistrationNumbers
 } = require('./services/registrationService');
 const { JWT_SECRET } = require('./utils/publicData');
 
@@ -235,7 +234,6 @@ async function connectDatabase() {
       await seedManagers();
       await seedSuperadmin();
       await initializeRegistrationNumbers();
-      await compactRegistrationNumbers();
       databaseReady = true;
       console.log('MongoDB connected; manager accounts ready.');
       return;
