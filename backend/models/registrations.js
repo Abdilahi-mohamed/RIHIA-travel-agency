@@ -13,6 +13,7 @@ const registrationSchema = new mongoose.Schema({
   reference: { type: String, default: '—', trim: true, maxlength: 80 },
   moneyAmount: { type: Number, default: 0, min: 0 },
   paid: { type: Boolean, default: false },
+  photo: { filename: String, originalName: String, mimetype: String },
   passportScan: { filename: String, originalName: String, mimetype: String }
 }, { timestamps: true });
 
