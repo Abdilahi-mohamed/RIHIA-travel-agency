@@ -18,7 +18,7 @@ export default function CameraCapture(props: CameraProps) {
   </>
 }
 
-function CameraDialog({ subject, filename, facingMode, onCapture, onClose }: CameraProps & { onClose: () => void }) {
+function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCapture, onClose }: CameraProps & { onClose: () => void }) {
   const title = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const video = useRef<HTMLVideoElement>(null)
@@ -27,11 +27,17 @@ function CameraDialog({ subject, filename, facingMode, onCapture, onClose }: Cam
   const [error, setError] = useState('')
   const [encoding, setEncoding] = useState(false)
   const [photo, setPhoto] = useState<File>()
+  const [requestedFacingMode, setRequestedFacingMode] = useState<CameraProps['facingMode']>()
+  const [activeFacingMode, setActiveFacingMode] = useState<CameraProps['facingMode']>()
 
   useEffect(() => {
     const modal = dialog.current!
-    const preview = video.current!
     modal.showModal()
+    return () => modal.close()
+  }, [])
+
+  useEffect(() => {
+    const preview = video.current!
     let active = true
     let stream: MediaStream | undefined
 
@@ -43,32 +49,51 @@ function CameraDialog({ subject, filename, facingMode, onCapture, onClose }: Cam
       try {
         const camera = await navigator.mediaDevices.getUserMedia({
           audio: false,
-          video: { facingMode: { ideal: facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          video: {
+            facingMode: requestedFacingMode ? { exact: requestedFacingMode } : { ideal: preferredFacingMode },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
         })
         if (!active) {
           camera.getTracks().forEach(track => track.stop())
           return
         }
         stream = camera
+        const facing = camera.getVideoTracks()[0]?.getSettings().facingMode
+        setActiveFacingMode(facing === 'user' || facing === 'environment' ? facing : undefined)
         preview.srcObject = camera
         await preview.play()
       } catch (cause) {
         if (!active) return
         stream?.getTracks().forEach(track => track.stop())
-        setError(cause instanceof DOMException && cause.name === 'NotAllowedError'
-          ? 'Camera access was denied. Check your browser permissions and reopen the camera.'
-          : 'Could not start the camera. Check that it is connected and available.')
+        if (cause instanceof DOMException && cause.name === 'NotAllowedError') {
+          setError('Camera access was denied. Check your browser permissions and reopen the camera.')
+        } else if (requestedFacingMode) {
+          setError('That camera is unavailable. Switch back to try the other camera.')
+        } else {
+          setError('Could not start the camera. Check that it is connected and available.')
+        }
       }
     }
 
-    void startCamera()
+    queueMicrotask(() => {
+      if (active) void startCamera()
+    })
     return () => {
       active = false
       preview.srcObject = null
       stream?.getTracks().forEach(track => track.stop())
-      modal.close()
     }
-  }, [facingMode])
+  }, [preferredFacingMode, requestedFacingMode])
+
+  const currentFacingMode = activeFacingMode ?? requestedFacingMode ?? preferredFacingMode
+  function switchCamera() {
+    setReady(false)
+    setError('')
+    setActiveFacingMode(undefined)
+    setRequestedFacingMode(currentFacingMode === 'user' ? 'environment' : 'user')
+  }
 
   function takePhoto() {
     const source = video.current!
@@ -111,10 +136,15 @@ function CameraDialog({ subject, filename, facingMode, onCapture, onClose }: Cam
           onCapture(photo)
           onClose()
         }}>Use photo</button>
-      </> : <button type="button" className="primary" disabled={!ready || encoding} onClick={() => {
-        setError('')
-        takePhoto()
-      }}>Take photo</button>}
+      </> : <>
+        {(ready || (requestedFacingMode && error)) && <button type="button" className="secondary" disabled={encoding} onClick={switchCamera}>
+          {currentFacingMode === 'user' ? 'Switch to rear camera' : 'Switch to front camera'}
+        </button>}
+        <button type="button" className="primary" disabled={!ready || encoding} onClick={() => {
+          setError('')
+          takePhoto()
+        }}>Take photo</button>
+      </>}
     </div>
   </dialog>
 }

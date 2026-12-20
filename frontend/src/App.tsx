@@ -336,55 +336,43 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
 }
 
 function Welcome({ onLogin }: { onLogin: () => void }) {
+  const services = [
+    { icon: '🎟️', title: 'Fiisaha', detail: 'Diyaarinta fiisaha safarka.' },
+    { icon: '✈️', title: 'Tigidhada diyaaradda', detail: 'Tigidhada tagista iyo soo noqoshada.' },
+    { icon: '🏨', title: 'Hoteellada', detail: 'Hoyga Maka iyo Madiina.' },
+    { icon: '🚌', title: 'Gaadiidka', detail: 'Gaadiidka inta safarku socdo.' },
+    { icon: '🕌', title: 'Booqashooyinka', detail: 'Booqashada goobaha taariikhiga ah.' },
+    { icon: '✨', title: 'Hagidda culimada', detail: 'Culimo ku weheliya inta aad gudanayso Cumrada.' },
+  ]
+
   return (
-    <div className="landing">
+    <div className="landing" lang="so" id="home">
       <header className="landing-header">
-        <a className="landing-brand"><img src={BRAND_LOGO} alt="RIHLA Travel Agency" /></a>
-        <nav><a href="#about">Ku saabsan</a><a href="#services">Adeegyada</a><button onClick={onLogin}>Login</button></nav>
+        <a className="landing-brand" href="#home">
+          <img src={BRAND_LOGO} alt="" />
+          <span><strong>RIHLA</strong><small>Travel Agency</small></span>
+        </a>
+        <nav aria-label="Bogga hore">
+          <a href="#services">Adeegyada</a>
+          <a href="#contact">Xidhiidh</a>
+          <button type="button" onClick={onLogin}>Gal nidaamka <span aria-hidden="true">↗</span></button>
+        </nav>
       </header>
-      <section className="landing-hero" id="about">
-        <div className="hero-copy">
-          <span className="eyebrow">RIHLA Travel Agency</span>
-          <h1>Ku soo dhawoow<br /><b>RIHLA Travel Agency.</b></h1>
-          <p>RIHLA Travel Agency waa shirkad ka shaqaysa adeegyada safarrada iyo socdaallada, iyadoo dadka u fududaysa safarrada Sucuudiga, Hajjka, Cumrada, dalxiisyada iyo safarrada kala duwan ee meelo badan oo dunida ah.</p>
-        </div>
-        <div className="logo-panel"><div className="rihla-logo" /><span className="route route-one">✦ Jeddah</span><span className="route route-two">Hargeisa ◇</span></div>
-      </section>
-      <section className="landing-services" id="services" aria-labelledby="landing-services-title">
-        <div className="landing-services-heading">
-          <span className="eyebrow">Adeegyada RIHLA</span>
-          <h2 id="landing-services-title">Adeegyada Cumrada</h2>
-          <p lang="ar" dir="rtl">شركة رحلة الحج والعمرة</p>
-        </div>
-        <ul className="landing-service-list">
-          <li><span aria-hidden="true">🎟️</span><strong>Fiisaha</strong></li>
-          <li><span aria-hidden="true">✈️</span><strong>Ticket Go &amp; Back</strong></li>
-          <li><span aria-hidden="true">🏨</span><strong>Hotelska Maka &amp; Madina</strong></li>
-          <li><span aria-hidden="true">🚌</span><strong>Gaadiidka</strong></li>
-          <li><span aria-hidden="true">🕌</span><strong>Booqashooyinka</strong></li>
-          <li><span aria-hidden="true">✨</span><strong>Culimo ku hagaysa</strong></li>
-        </ul>
-        <div className="landing-contact-list">
-          <article className="landing-contact-card">
-            <span className="landing-contact-icon" aria-hidden="true">☎</span>
-            <div><h3>Kala Soo Xidhiidh</h3><a href="tel:0633803333">063-3803333</a></div>
-          </article>
-          <article className="landing-contact-card">
-            <span className="landing-contact-icon" aria-hidden="true">⌖</span>
-            <div><h3>Xafiiska</h3><p>Xafiisku wuxuu ku yaallaa Masjid Cali Matan, xaggiisa galbeed.</p></div>
-          </article>
-        </div>
-      </section>
-      <figure className="landing-hajj-photo">
-        <div className="landing-hajj-image-frame">
-          <img src="/landing-kaaba-hajj-4k.jpg" alt="Kacbada iyo dadka xajka gudanaya ee Masjidka Xaramka" width={3840} height={2693} loading="lazy" decoding="async" />
-          <span className="landing-hajj-light-rays" aria-hidden="true" />
-        </div>
-        <figcaption>
-          Sawir: <a href="https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj_-_edited.jpg" target="_blank" rel="noreferrer">Adli Wahid, tafatiray Basile Morin · Wikimedia Commons</a>
-          {' · '}<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
-        </figcaption>
-      </figure>
+      <main className="landing-main">
+        <section className="landing-hero" id="about" aria-labelledby="landing-title">          <div className="hero-copy">            <div className="landing-kicker">Xajka · Cumrada · Dalxiiska</div>            <h1 id="landing-title">Safarkaaga halkan ayuu <em>ka bilaabmaa.</em></h1>            <p>RIHLA waxay kuu fududaysaa safarrada Xajka iyo Cumrada, dalxiisyada iyo socdaallada kale. Waxaan kaa caawinnaa fiisaha, tigidhada, hoyga iyo gaadiidka.</p>            <div className="landing-hero-actions">              <a href="#services">Eeg adeegyada <span aria-hidden="true">↓</span></a>              <a href="tel:0633803333">Nala soo xidhiidh <span aria-hidden="true">↗</span></a>            </div>          </div>          <div className="landing-logo-panel">
+            <img src={BRAND_LOGO} alt="Astaanta RIHLA Travel Agency" />
+          </div>
+        </section>        <section className="landing-services" id="services" aria-labelledby="landing-services-title">          <div className="landing-services-heading">            <h2 id="landing-services-title">Adeegyada Cumrada</h2>            <p lang="ar" dir="rtl">شركة رحلة الحج والعمرة</p>          </div>          <ul className="landing-service-list">            {services.map(service => <li key={service.title}>              <span aria-hidden="true">{service.icon}</span>              <div><h3>{service.title}</h3><p>{service.detail}</p></div>            </li>)}          </ul>        </section>        <figure className="landing-hajj-photo">
+          <img src="/landing-kaaba-hajj-4k.jpg" alt="Kacbada iyo dadka Xajka gudanaya ee Masjidka Xaramka" width={3840} height={2693} loading="lazy" decoding="async" />
+          <figcaption>Masjidka Xaramka <span>Maka, Sucuudiga</span></figcaption>
+        </figure>
+        <section className="landing-contact" id="contact" aria-labelledby="landing-contact-title">          <div>            <h2 id="landing-contact-title">Nala soo xidhiidh</h2>            <p>Xafiiska RIHLA wuxuu ku yaallaa galbeedka Masjid Cali Matan.</p>          </div>          <a href="tel:0633803333"><span aria-hidden="true">☎</span> 063-3803333</a>        </section>
+      </main>
+      <footer className="landing-footer">
+        <span>© {new Date().getFullYear()} RIHLA Travel Agency</span>
+        <span>Sawirka Kacbada · <a href="https://commons.wikimedia.org/wiki/File:The_Kaaba_during_Hajj_-_edited.jpg" target="_blank" rel="noreferrer">Adli Wahid, tafatiray Basile Morin</a>
+          {' · '}<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></span>
+      </footer>
     </div>
   )
 }
