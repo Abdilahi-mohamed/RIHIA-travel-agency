@@ -75,7 +75,7 @@ const upload = multer({
 });
 const passportUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 5 * 1024 * 1024, files: 2 },
   fileFilter: (_, file, callback) => {
     const extension = path.extname(file.originalname).toLowerCase();
     const allowed = {
@@ -83,6 +83,9 @@ const passportUpload = multer({
       'image/jpeg': ['.jpg', '.jpeg'],
       'image/png': ['.png']
     };
+    if (file.fieldname === 'photo' && !['image/jpeg', 'image/png'].includes(file.mimetype)) {
+      return callback(Object.assign(new Error('Photo must be a JPG or PNG image.'), { status: 400 }));
+    }
     if (allowed[file.mimetype] && allowed[file.mimetype].includes(extension)) {
       return callback(null, true);
     }

@@ -4,7 +4,7 @@ const {
   withRegistrationMutation,
   nextRegistrationNumber,
   compactRegistrationNumbers,
-  removePassportScan
+  removeRegistrationFile
 } = require('../services/registrationService');
 const { publicDeleted, publicUser } = require('../utils/publicData');
 
@@ -74,7 +74,8 @@ const remove = async (req, res, next) => {
       return res.status(403).json({ message: 'Only the superadmin can permanently delete user accounts.' });
     }
     await deleted.deleteOne();
-    await removePassportScan(deleted.record && deleted.record.passportScan);
+    await removeRegistrationFile(deleted.record && deleted.record.photo);
+    await removeRegistrationFile(deleted.record && deleted.record.passportScan);
     res.status(204).end();
   } catch (error) {
     next(error);

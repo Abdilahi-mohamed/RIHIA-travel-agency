@@ -9,13 +9,15 @@ const {
 
 const createRegistrationRoutes = passportUpload => {
   const router = express.Router();
+  const attachments = passportUpload.fields([{ name: 'passportScan', maxCount: 1 }, { name: 'photo', maxCount: 1 }]);
   for (const type of ['cumrah', 'hajj', 'visitors']) {
     const handlers = createRegistrationHandlers(type);
-    router.post(`/${type}`, requireAuth, passportUpload.single('passportScan'), handlers.create);
+    router.post(`/${type}`, requireAuth, attachments, handlers.create);
     router.get(`/${type}`, requireAuth, handlers.list);
     router.get(`/${type}/:id`, requireAuth, handlers.get);
-    router.put(`/${type}/:id`, requireAuth, passportUpload.single('passportScan'), handlers.update);
+    router.put(`/${type}/:id`, requireAuth, attachments, handlers.update);
     router.get(`/${type}/:id/passport-scan`, requireAuth, handlers.passportScan);
+    router.get(`/${type}/:id/photo`, requireAuth, handlers.photo);
     router.delete(`/${type}/:id`, requireAuth, handlers.remove);
   }
   router.get('/flights', requireAuth, flights);

@@ -79,18 +79,18 @@ const compactRegistrationNumbers = async () => {
   );
 };
 
-const savePassportScan = async file => {
+const saveRegistrationFile = async file => {
   if (!file) return undefined;
   const extension = path.extname(file.originalname).toLowerCase();
   const validSignature = extension === '.pdf' ? file.buffer.subarray(0, 5).toString() === '%PDF-' :
     extension === '.png' ? file.buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) :
       extension === '.jpg' || extension === '.jpeg' ? file.buffer.subarray(0, 3).equals(Buffer.from([255, 216, 255])) : false;
   if (!validSignature) {
-    const error = new Error('The uploaded passport scan is not a valid PDF, JPG, JPEG, or PNG file.');
+    const error = new Error(file.fieldname === 'photo' ? 'Invalid photo. Choose a JPG or PNG.' : 'The uploaded passport scan is not a valid PDF, JPG, JPEG, or PNG file.');
     error.status = 400;
     throw error;
   }
-  const filename = `passport-${crypto.randomUUID()}${extension}`;
+  const filename = `${file.fieldname === 'photo' ? 'photo' : 'passport'}-${crypto.randomUUID()}${extension}`;
   await fs.promises.writeFile(path.join(passportUploads, filename), file.buffer, { flag: 'wx', mode: 0o600 });
   return {
     filename,
@@ -99,12 +99,12 @@ const savePassportScan = async file => {
   };
 };
 
-const removePassportScan = async scan => {
+const removeRegistrationFile = async scan => {
   if (!scan || !scan.filename) return;
   try {
     await fs.promises.unlink(path.join(passportUploads, scan.filename));
   } catch (error) {
-    if (error.code !== 'ENOENT') console.error('Could not remove passport scan:', error.message);
+    if (error.code !== 'ENOENT') console.error('Could not remove registration file:', error.message);
   }
 };
 
@@ -114,8 +114,8 @@ module.exports = {
   withRegistrationMutation,
   initializeRegistrationNumbers,
   compactRegistrationNumbers,
-  savePassportScan,
-  removePassportScan,
+  saveRegistrationFile,
+  removeRegistrationFile,
   optionalRegistrationFields,
   passportUploads
 };

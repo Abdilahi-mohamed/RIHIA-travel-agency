@@ -1,19 +1,20 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 import './landing.css'
 import './auth.css'
 import './features.css'
 import './rihla-theme.css'
+import './liquid.css'
 
 type RegistrationType = 'cumrah' | 'hajj' | 'visitors'
-type View = 'overview' | RegistrationType | 'registration-detail' | 'flights' | 'flight-manage' | 'recycle' | 'users' | 'edit-user' | 'edit-account' | 'change-user-password' | `new-${RegistrationType}` | 'new-user'
+type View = 'reports' | 'overview' | RegistrationType | 'registration-detail' | 'flights' | 'flight-manage' | 'recycle' | 'users' | 'edit-user' | 'edit-account' | 'change-user-password' | `new-${RegistrationType}` | 'new-user'
 type PassportScan = { filename: string; originalName: string; mimetype: string }
-type Registration = { _id: string; registrationNumber?: number; fullName: string; phone?: string; passportNumber: string; date: string; goDate: string; backDate: string; hotel?: string; places?: string; reference: string; moneyAmount: number; paid: boolean; passportScan?: PassportScan; createdAt?: string }
-type FlightGroup = { type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'registrationNumber' | 'fullName' | 'phone' | 'passportNumber' | 'date' | 'goDate' | 'backDate' | 'hotel' | 'places' | 'reference' | 'moneyAmount' | 'paid' | 'passportScan'> & { type: RegistrationType })[] }
+type Registration = { _id: string; registrationNumber?: number; fullName: string; phone?: string; passportNumber: string; date: string; goDate: string; backDate: string; hotel?: string; places?: string; reference: string; moneyAmount: number; paid: boolean; photo?: PassportScan; passportScan?: PassportScan; createdAt?: string }
+type FlightGroup = { type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'registrationNumber' | 'fullName' | 'phone' | 'passportNumber' | 'date' | 'goDate' | 'backDate' | 'hotel' | 'places' | 'reference' | 'moneyAmount' | 'paid' | 'passportScan' | 'photo'> & { type: RegistrationType })[] }
 type DeletedRecord = { _id: string; originalId: string; recordType: RegistrationType | 'user'; record: Registration & Partial<AuthUser>; deletedAt: string; deletedBy?: { fullName?: string; username?: string } }
 type AuthUser = { id: string; fullName: string; email?: string; username: string; branch: 'hargeisa' | 'jidda'; role?: 'manager' | 'superadmin'; profileImage: boolean; logoImage?: boolean; createdAt?: string }
-type Stats = { byType: { type: RegistrationType; count: number; money: number; paid: number }[]; total: number; totalMoney: number; totalPaid: number; totalUnpaid: number }
+type Stats = { monthly?: { month: string; count: number; paidCount: number }[]; byType: { type: RegistrationType; count: number; money: number; paid: number }[]; total: number; totalMoney: number; totalPaid: number; totalUnpaid: number }
 const API = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 const BRAND_LOGO = '/rihla-logo.webp'
 const labels: Record<RegistrationType, string> = { cumrah: 'Cumrah', hajj: 'Hajj', visitors: 'Visitor' }
@@ -111,14 +112,16 @@ function App() {
       ...(type === 'visitors' ? { places } : {}),
       moneyAmount: Number(form.moneyAmount)
     }
-    const body: FormData | string = passportFile ? new FormData() : JSON.stringify(payload)
-    if (body instanceof FormData && passportFile) {
-      Object.entries(payload).forEach(([key, value]) => body.append(key, String(value)))
-      body.append('passportScan', passportFile)
+    const photo = (event.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('#traveler-photo')?.files?.[0]
+    const body: FormData | string = passportFile || photo ? new FormData() : JSON.stringify(payload)
+    if (body instanceof FormData) {
+      Object.entries(payload).forEach(([key, value]) => { if (typeof value !== 'object') body.append(key, String(value)) })
+      if (photo) body.append('photo', photo)
+      if (passportFile) body.append('passportScan', passportFile)
     }
     const response = await fetch(`${API}/${type}${editing ? `/${editing._id}` : ''}`, {
       method: editing ? 'PUT' : 'POST',
-      headers: passportFile ? headers() : { ...headers(), 'Content-Type': 'application/json' },
+      headers: body instanceof FormData ? headers() : { ...headers(), 'Content-Type': 'application/json' },
       body
     })
     const savedRecord = await response.json().catch(() => ({}))
@@ -291,16 +294,18 @@ function App() {
       <div className="manager"><img src={profile || `https://ui-avatars.com/api/?name=${encodeURIComponent(authUser.fullName)}&background=a55704&color=fff`} alt={authUser.fullName} /><div><button className="manager-account-button" onClick={openAccountForm}>{authUser.fullName}</button>{authUser.role === 'superadmin' && <small>Super Admin</small>}</div>{dashboard === 'hargeisa' && <label className="upload">Edit<input type="file" accept="image/*" onChange={event => uploadProfile(event.target.files?.[0])} /></label>}<button className="close-nav" aria-label="Close navigation" onClick={() => setMobileNav(false)}>×</button></div>
       <nav aria-label="Workspace">
         <button className={view === 'overview' ? 'active' : ''} onClick={() => { setView('overview'); setMobileNav(false) }}><SidebarIcon name="overview" />Overview</button>
-        {navItems.map(item => <button key={item} className={view === item ? 'active' : ''} onClick={() => { setView(item); setMobileNav(false) }}><SidebarIcon name={item} />{labels[item]} Registrations</button>)}
+        <button className={view === 'reports' ? 'active' : ''} onClick={() => { setView('reports'); setMobileNav(false) }}><SidebarIcon name="reports" />Report</button>
+        {navItems.map(item => <button key={item} className={view === item || view === `new-${item}` || registrationListType === item ? 'active' : ''} onClick={() => { setView(item); setMobileNav(false) }}><SidebarIcon name={item} />{labels[item]} Registrations</button>)}
         <button className={view === 'flights' || view === 'flight-manage' ? 'active' : ''} onClick={() => { setView('flights'); setMobileNav(false) }}><span className="sidebar-icon sidebar-flight-icon" aria-hidden="true">✈</span>Flights</button>
         {authUser.role === 'superadmin' && <button className={view === 'users' ? 'active' : ''} onClick={() => { setView('users'); setMobileNav(false) }}><SidebarIcon name="users" />Users</button>}
       </nav>
       <div className="sidebar-footer"><button className={view === 'recycle' ? 'active' : ''} onClick={() => { setView('recycle'); setMobileNav(false) }}><SidebarIcon name="recycle" />Recycle Bin</button><button onClick={logout}><SidebarIcon name="logout" />Log out</button><small><img className="sidebar-footer-logo" src={logo || BRAND_LOGO} alt="" />© 2026 RIHLA Travel Agency</small></div>
     </aside>
-    <main>
-      <header><button className="mobile-toggle" onClick={() => setMobileNav(true)}>☰</button><div><div className="crumb">{authUser.role === 'superadmin' ? 'Admin dashboard · Hargeisa' : dashboard}</div><h1>{view === 'overview' ? `${authUser.fullName}, welcome back` : view === 'registration-detail' ? `${labels[selectedRegistration?.type || 'cumrah']} Registration Details` : view === 'flight-manage' ? `${labels[selectedFlightGroup?.type || 'cumrah']} Flight Group` : view === 'flights' ? 'Flights' : view === 'recycle' ? 'Recycle Bin' : view === 'users' ? 'Created users' : view === 'new-user' ? 'Create user' : view === 'edit-user' ? 'Update user' : view === 'edit-account' ? 'Update profile' : view === 'change-user-password' ? 'Change password' : view.startsWith('new-') ? `${editing ? 'Edit' : 'Register'} ${labels[view.replace('new-', '') as RegistrationType]}` : `${labels[view as RegistrationType]} Registrations`}</h1></div><div className="header-actions"><span className="date">{new Date().toLocaleDateString()}</span></div></header>
+    <main key={view}>
+      <header><button className="mobile-toggle" onClick={() => setMobileNav(true)}>☰</button><div><div className="crumb">{authUser.role === 'superadmin' ? 'Admin dashboard · Hargeisa' : dashboard}</div><h1>{view === 'reports' ? 'Report' : view === 'overview' ? `${authUser.fullName}, welcome back` : view === 'registration-detail' ? `${labels[selectedRegistration?.type || 'cumrah']} Registration Details` : view === 'flight-manage' ? `${labels[selectedFlightGroup?.type || 'cumrah']} Flight Group` : view === 'flights' ? 'Flights' : view === 'recycle' ? 'Recycle Bin' : view === 'users' ? 'Created users' : view === 'new-user' ? 'Create user' : view === 'edit-user' ? 'Update user' : view === 'edit-account' ? 'Update profile' : view === 'change-user-password' ? 'Change password' : view.startsWith('new-') ? `${editing ? 'Edit' : 'Register'} ${labels[view.replace('new-', '') as RegistrationType]}` : `${labels[view as RegistrationType]} Registrations`}</h1></div><div className="header-actions"><span className="date">{new Date().toLocaleDateString()}</span></div></header>
       {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
-      {view === 'overview' ? <Overview stats={stats} dashboard={authUser.role === 'superadmin' ? 'Admin dashboard · Hargeisa' : dashboard} />
+      {view === 'overview' ? <Overview stats={stats} />
+        : view === 'reports' ? <Reports />
         : view === 'flights' ? null
           : view === 'recycle' ? <RecycleBin records={deletedRecords} restore={restore} permanentlyDelete={permanentlyDelete} />
             : view === 'users' ? <UsersTable users={users} deleteUser={deleteUser} onEdit={openUserEditForm} onPasswordChange={openPasswordForm} />
@@ -318,9 +323,10 @@ function App() {
   </div>
 }
 
-type SidebarIconName = 'overview' | RegistrationType | 'users' | 'recycle' | 'logout'
+type SidebarIconName = 'reports' | 'overview' | RegistrationType | 'users' | 'recycle' | 'logout'
 function SidebarIcon({ name }: { name: SidebarIconName }) {
   const paths: Record<SidebarIconName, string[]> = {
+    reports: ['M4 3v18h17', 'M9 16v-5', 'M14 16V5', 'M19 16V8'],
     overview: ['M3 10.5 12 3l9 7.5', 'M5.5 9.5V21h13V9.5', 'M9.5 21v-7h5v7'],
     cumrah: ['M4 7.5 12 4l8 3.5v13H4z', 'M4 7.5 12 11l8-3.5', 'M12 11v9.5', 'M8 9.2v1.6'],
     hajj: ['m12 3 2.4 5.3L20 6l-2.2 5.4L22 14l-5.7 1.7L17 22l-5-3.5L7 22l.7-6.3L2 14l4.2-2.6L4 6l5.6 2.3z'],
@@ -421,27 +427,278 @@ function DonutChart({ title, items, centerValue, centerLabel }: { title: string;
     </article>
   )
 }
-function Overview({ stats, dashboard }: { stats: Stats; dashboard: string }) {
-  const metric = (type: RegistrationType) => stats.byType.find(item => item.type === type)?.count || 0
-  return <section className="content overview-content">
-    <div className="welcome"><div><span className="eyebrow">{dashboard} office</span><h2>Operations at a glance</h2><p>Live totals from the shared MongoDB workspace.</p></div><div className="welcome-orb">✈</div></div>
-    <div className="stat-grid overview-grid">
-      <div className="stat"><span className="stat-icon teal">◈</span><div><small>Cumrah registrations</small><strong>{metric('cumrah')}</strong><em>Live records</em></div></div>
-      <div className="stat"><span className="stat-icon orange">✦</span><div><small>Hajj registrations</small><strong>{metric('hajj')}</strong><em>Live records</em></div></div>
-      <div className="stat"><span className="stat-icon blue">◌</span><div><small>Visitor registrations</small><strong>{metric('visitors')}</strong><em>Live records</em></div></div>
-      <div className="stat"><span className="stat-icon teal">Σ</span><div><small>Total registrations</small><strong>{stats.total}</strong><em>Across all journeys</em></div></div>
-      <div className="stat"><span className="stat-icon orange">$</span><div><small>Total money amount</small><strong>${stats.totalMoney.toLocaleString()}</strong><em>All registrations</em></div></div>
-      <div className="stat"><span className="stat-icon blue">✓</span><div><small>Paid / unpaid</small><strong>${stats.totalPaid.toLocaleString()}</strong><em>${stats.totalUnpaid.toLocaleString()} unpaid</em></div></div>
+const reportPeriods = { 1: 'Monthly', 6: '6 Months', 12: 'Yearly' }
+type Duration = keyof typeof reportPeriods
+type ReportData = Omit<Stats, 'byType' | 'monthly'> & {
+  period: string
+  months: Duration
+  byType: Array<Stats['byType'][number] & { paidCount: number }>
+  monthly: Array<{ month: string; count: number; paidCount: number; money: number; paid: number }>
+}
+
+function reportMonth(period: string, offset: number) {
+  const date = new Date(period + '-01T00:00:00Z')
+  date.setUTCMonth(date.getUTCMonth() + offset)
+  return date.toISOString().slice(0, 7)
+}
+function monthLabel(period: string) {
+  return new Date(period + '-01T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+}
+
+function Reports() {
+  const now = new Date()
+  const current = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')
+  const [duration, setDuration] = useState<Duration>(1)
+  const [month, setMonth] = useState(current)
+  const [start, setStart] = useState(() => reportMonth(current, -5))
+  const [year, setYear] = useState(current.slice(0,4))
+  const [revision, refresh] = useState(0)
+  const period = duration === 12 ? year + '-01' : duration === 6 ? start : month
+  const valid = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(period) && !(duration === 6 && period > '9999-07')
+  return <section className="content insights report-page">
+    <div className="report-tools">
+      <div className="report-periods" role="group" aria-label="Report period">
+        {([1,6,12] as const).map(n => <button key={n} aria-pressed={duration === n} onClick={() => setDuration(n)}>{reportPeriods[n]}</button>)}
+      </div>
+      {duration === 12
+        ? <label>Year <input type="number" min="1000" max="9999" value={year} onChange={e => setYear(e.target.value)}/></label>
+        : <label>{duration === 6 ? 'Start month' : 'Month'} <input type="month" value={period} required
+            onChange={e => (duration === 6 ? setStart : setMonth)(e.target.value)}/></label>}
+      <button className="secondary" onClick={() => refresh(n => n + 1)}>Refresh</button>
     </div>
-    <div className="dashboard-charts">
-      <DonutChart title="Registration distribution" centerValue={stats.total.toLocaleString()} centerLabel="registrations" items={[
-        { label: 'Cumrah', value: metric('cumrah'), color: '#a55704' },
-        { label: 'Hajj', value: metric('hajj'), color: '#2e7d32' },
-        { label: 'Visitor', value: metric('visitors'), color: '#2563a8' }
-      ]} />
-    </div>
+    {valid ? <ReportSummary key={[period,duration,revision].join('-')} period={period} duration={duration}/>
+      : <p role="status">Select a valid report period.</p>}
   </section>
 }
+
+function ReportSummary({ period, duration }: { period: string; duration: Duration }) {
+  const [data, setData] = useState<ReportData>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      const response = await fetch(API + '/overview?month=' + period + '&months=' + duration, {
+        headers: { Authorization: 'Bearer ' + localStorage.getItem('cabiir-token') },
+        signal: controller.signal, cache: 'no-store'
+      })
+      if (!response.ok) throw new Error()
+      const result = await response.json()
+      if (result.period !== period || result.months !== duration) throw new Error()
+      if (!controller.signal.aborted) setData(result)
+    }
+    load().catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => controller.abort()
+  }, [period, duration])
+  if (failed) return <article role="alert">Could not load the report. Select Refresh to retry.</article>
+  if (!data) return <article role="status">Loading report…</article>
+
+  const title = duration === 12 ? period.slice(0,4) : duration === 6 ? monthLabel(period) + ' – ' + monthLabel(reportMonth(period, 5)) : monthLabel(period)
+  const paidCount = data.byType.reduce((sum, row) => sum + row.paidCount, 0)
+  const rows = data.byType.map(row => ({
+    name: labels[row.type], count: row.count, paidCount: row.paidCount, money: row.money, paid: row.paid
+  }))
+  rows.push({ name: 'Total', count: data.total, paidCount, money: data.totalMoney, paid: data.totalPaid })
+  const columns = ['Service','Registrations','Paid','Unpaid','Amount (USD)','Collected (USD)','Due (USD)']
+  const values = rows.map(row => [row.name, row.count, row.paidCount, row.count - row.paidCount,
+    row.money.toFixed(2), row.paid.toFixed(2), (row.money - row.paid).toFixed(2)])
+  const monthlyValues = Array.from({ length: duration }, (_, i) => {
+    const month = reportMonth(period, i)
+    const row = data.monthly.find(item => item.month === month)
+    const { count, paidCount, money, paid } = row || { count: 0, paidCount: 0, money: 0, paid: 0 }
+    return [monthLabel(month), count, paidCount, count - paidCount, money.toFixed(2), paid.toFixed(2), (money - paid).toFixed(2)]
+  })
+  function breakdown(label: string, entries: (number | string)[][]) {
+    return <div className="report-scroll">
+      <table aria-label={label + ' breakdown for ' + title}>
+        <thead><tr>{[label,...columns.slice(1)].map(col => <th key={col} scope="col">{col}</th>)}</tr></thead>
+        <tbody>{entries.map(([name,...cells]) => <tr key={name}>
+          <th scope="row">{name}</th>
+          {cells.map((cell,i) => <td key={columns[i+1]} data-label={columns[i+1]}>{cell}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>
+  }
+  function exportCsv() {
+    const lines = [['Period', ...columns], ...values.map(row => [title, ...row])]
+    if (duration > 1) lines.push([], ['Month', ...columns.slice(1)], ...monthlyValues)
+    const csv = lines.map(row => row.join(',')).join('\r\n')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    link.download = 'RIHLA-report-' + period + '-' + duration + 'm.csv'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
+  return <article className="report-sheet">
+    <div className="report-heading">
+      <div><span className="eyebrow">RIHLA Travel Agency · {reportPeriods[duration]} report</span><h2>{title}</h2></div>
+      <div className="report-tools">
+        <button className="secondary" onClick={exportCsv}>Download CSV</button>
+        <button className="primary" onClick={() => window.print()}>Print / Save PDF</button>
+      </div>
+    </div>
+    <p>All branches · Based on registration date and current payment status.</p>
+    {!data.total && <p role="status">No registrations for this period.</p>}
+    <div className="report-stats">
+      <div>Registrations<strong>{data.total}</strong></div>
+      <div>Total amount<strong>{formatMetric(data.totalMoney,true)}</strong></div>
+      <div>Collected<strong>{formatMetric(data.totalPaid,true)}</strong></div>
+      <div>Outstanding<strong>{formatMetric(data.totalUnpaid,true)}</strong></div>
+    </div>
+    {breakdown('Service', values)}
+    {duration > 1 && breakdown('Month', [...monthlyValues, values[values.length - 1]])}
+    <p>Paid and unpaid counts refer to registrations. Amounts reflect their latest status, regardless of when payment was received.</p>
+  </article>
+}
+
+function formatMetric(n: number, money: boolean) {
+  return (money ? '$' : '') + n.toLocaleString('en-US', { maximumFractionDigits: money ? 2 : 0 })
+}
+
+function CountUp({ value, money = false }: { value: number; money?: boolean }) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const node = ref.current
+    if (!node || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const start = performance.now()
+    let frame: number
+    function tick(now: number) {
+      const t = Math.min(1, Math.max(0, (now - start) / 1250))
+      node!.textContent = formatMetric(value * (1 - (1 - t) ** 3), money)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    tick(start)
+    return () => cancelAnimationFrame(frame)
+  }, [value, money])
+  return <strong ref={ref} aria-label={formatMetric(value, money)}>{formatMetric(value, money)}</strong>
+}
+
+function ActivityChart({ monthly = [] }: Pick<Stats, 'monthly'>) {
+  const [year, setYear] = useState(String(new Date().getFullYear()))
+  const years = [...new Set([String(new Date().getFullYear()), ...monthly.map(row => row.month.slice(0, 4))])].sort().reverse()
+  const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').map((label, i) => {
+    const row = monthly.find(r => r.month === year + '-' + String(i + 1).padStart(2, '0'))
+    return { label, count: row?.count || 0, paid: row?.paidCount || 0 }
+  })
+  const max = Math.ceil(Math.max(1, ...months.map(m => m.count)) / 4) * 4
+  const points = months.map((m, i) => [i * 50 + 25, 180 - m.paid / max * 176])
+  const line = points.map(([x,y], i) => i ? `C${x-25} ${points[i-1][1]} ${x-25} ${y} ${x} ${y}` : `M${x} ${y}`).join(' ')
+  return <article className="activity">
+    <div className="activity-head"><h3>Registration activity</h3>
+      <select aria-label="Registration year" value={year} onChange={e => setYear(e.target.value)}>
+        {years.map(y => <option key={y}>{y}</option>)}
+      </select>
+    </div>
+    <div className="series"><span>Registrations</span><span>Paid registrations</span></div>
+    <div className="plot" key={year + JSON.stringify(months)}>
+      {[4,3,2,1,0].map(i => <div key={i} className="gridline" style={{bottom: i*25+'%'}}><small>{max*i/4}</small></div>)}
+      {months.map((m,i) => <div key={m.label} className="column" tabIndex={0} aria-label={`${m.label} · ${m.count} registrations · ${m.paid} paid`}>
+        <div style={{height: m.count/max*100+'%', animationDelay: 180+i*55+'ms'}}/>
+        <small>{m.label}</small>
+      </div>)}
+      <svg viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+        <path d={line} pathLength="1" stroke="#16776d" strokeWidth="2.5" vectorEffect="non-scaling-stroke" fill="none"/>
+      </svg>
+    </div>
+  </article>
+}
+
+function Overview({ stats }: { stats: Stats }) {
+  const ratio = stats.totalMoney ? stats.totalPaid / stats.totalMoney : 0
+  const types = ['cumrah','hajj','visitors'] as const
+  return <section className="content insights">
+    <div className="metrics">
+      <article><h3>Total amount <span>$</span></h3><CountUp value={stats.totalMoney} money/><small>All registrations</small></article>
+      {types.map(type => {
+        const data = stats.byType.find(item => item.type === type)
+        return <article key={type}><h3>{labels[type]} <SidebarIcon name={type}/></h3>
+          <CountUp value={data?.count || 0}/><small>Registrations</small>
+        </article>
+      })}
+    </div>
+    <div className="graphs">
+      <ActivityChart monthly={stats.monthly}/>
+      <article className="collections"><h3>Payment progress</h3>
+        <div className="meter" key={ratio}>
+          <svg viewBox="0 0 220 113" aria-hidden="true">
+            {Array.from({length: 40}, (_,i) => <rect key={i} x="107.4" y="6" width="5.2" height="26" rx="2.6"
+              transform={`rotate(${-88+i*176/39} 110 110)`} fill={i < Math.round(ratio*40) ? '#cf671f' : '#e4ded9'}
+              style={{animationDelay: 200+i*24+'ms'}}/>)}
+          </svg>
+          <strong>{(ratio*100).toFixed(1)}%</strong>
+        </div>
+        <small>Amount collected</small>
+        <div className="balances"><div>Paid<CountUp money value={stats.totalPaid}/></div><div>Unpaid<CountUp money value={stats.totalUnpaid}/></div></div>
+      </article>
+    </div>
+    <DonutChart title="Registration distribution" centerValue={stats.total.toLocaleString()} centerLabel="registrations"
+      items={types.map((type,i) => ({label: labels[type], value: stats.byType.find(row => row.type === type)?.count || 0, color: ['#c6611e','#227c71','#694536'][i]}))}/>
+  </section>
+}
+
+function TravelerPhoto({ type, record, file, fallback }: { type: RegistrationType; record: Registration | null; file?: File; fallback: string }) {
+  const [preview, setPreview] = useState<{ key: File | string; url: string }>()
+  const key = file || record?.photo?.filename || ''
+  const id = record?.photo?.filename ? record._id : ''
+  useEffect(() => {
+    let source = ''
+    const controller = new AbortController()
+    const show = (blob: Blob) => {
+      if (controller.signal.aborted) return
+      source = URL.createObjectURL(blob)
+      setPreview({ key, url: source })
+    }
+    if (file) show(file)
+    else if (id) {
+      fetch(`${API}/${type}/${id}/photo`, {
+        signal: controller.signal,
+        headers: { Authorization: `Bearer ${localStorage.getItem('cabiir-token')}` }
+      }).then(async response => {
+        if (response.ok) show(await response.blob())
+      }).catch(() => { /* Keep the initials when the photo is unavailable. */ })
+    }
+    return () => {
+      controller.abort()
+      if (source) URL.revokeObjectURL(source)
+    }
+  }, [file, id, type, key])
+  return preview?.key === key ? <img className="traveler-photo" src={preview.url} alt="Traveler" /> : fallback
+}
+
+function PhotoPicker({ type, record }: { type: RegistrationType; record: Registration | null }) {
+  const [file, setFile] = useState<File>()
+  const [error, setError] = useState('')
+  return <div className="photo-picker">
+    <span className="photo-preview">
+      <TravelerPhoto type={type} record={record} file={file} fallback="" />
+      <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d="M3 7h4l2-3h6l2 3h4v13H3z" strokeLinejoin="round"/><circle cx="12" cy="13" r="4"/>
+      </svg>
+    </span>
+    <div><strong>Traveler photo <i>Optional</i></strong>
+      <small aria-live="polite">{error || file?.name || 'JPG or PNG · Up to 5 MB'}</small>
+    </div>
+    <label className="photo-button">{file || record?.photo?.filename ? 'Change photo' : 'Upload photo'}
+      <input id="traveler-photo" type="file" accept="image/jpeg,image/png" onChange={event => {
+        const input = event.currentTarget
+        const chosen = input.files?.[0]
+        if (chosen && (chosen.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(chosen.type))) {
+          input.value = ''
+          setFile(undefined)
+          setError('Choose a JPG or PNG up to 5 MB.')
+          return
+        }
+        setError('')
+        setFile(chosen)
+      }} />
+    </label>
+    {file && <button type="button" className="clear-photo" onClick={event => {
+      const input = event.currentTarget.form?.querySelector<HTMLInputElement>('#traveler-photo')
+      if (input) input.value = ''
+      setFile(undefined)
+    }}>Cancel selection</button>}
+  </div>
+}
+
 function RegistrationForm({ type, form, setForm, submit, editing, passportFile, setPassportFile, downloadPassport, onCancel }: { type: RegistrationType; form: typeof emptyForm; setForm: (form: typeof emptyForm) => void; submit: (event: FormEvent) => void; editing: Registration | null; passportFile: File | null; setPassportFile: (file: File | null) => void; downloadPassport: (type: RegistrationType, id: string, name: string) => void; onCancel: () => void }) {
   const field = (name: Exclude<keyof typeof emptyForm, 'paid'>, label: string, required = true, inputType = 'text') => (
     <label>
@@ -456,6 +713,7 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
           <div><span className="eyebrow">Registration details</span><h2>{editing ? 'Update details' : `New ${labels[type]} registration`}</h2><p>Required fields keep each journey ready for the team.</p></div>
           <span className="form-badge">{labels[type]}</span>
         </div>
+        <PhotoPicker type={type} record={editing} />
         <div className="form-grid">
           <label className="registration-number-field">
             <span>ID number <i>{editing ? 'System assigned' : 'Assigned automatically on save'}</i></span>
@@ -564,7 +822,7 @@ function RegistrationDetailsPage({ type, record, onBack, backLabel, onUpdate, on
       <div className="registration-identity-card">
         <span className="registration-identity-accent" />
         <div className="registration-identity-main">
-          <span className="registration-initials">{initials}</span>
+          <span className="registration-initials"><TravelerPhoto type={type} record={record} fallback={initials} /></span>
           <div>
             <span className="eyebrow">{labels[type]} registration</span>
             <h2>{record.fullName}</h2>
