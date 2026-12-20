@@ -1,6 +1,6 @@
 .landing {
-  --landing-ink: #20130c;
-  --landing-orange: #ec5f0a;
+  --landing-ink: var(--brand-ink);
+  --landing-orange: var(--brand);
   --landing-paper: #fff;
   --landing-line: #ec5f0a33;
   --landing-gutter: clamp(20px, 5vw, 72px);

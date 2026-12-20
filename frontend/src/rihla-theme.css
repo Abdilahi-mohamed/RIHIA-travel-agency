@@ -5,10 +5,11 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --brand: #a55704;
-  --brand-hover: #884800;
-  --brand-soft: #f8f2eb;
-  --brand-line: #e7d5c1;
+  --brand: #ec5f0a;
+  --brand-hover: #b34400;
+  --brand-soft: #fff2e9;
+  --brand-line: #ffd4b9;
+  --brand-ink: #20130c;
   --ink: #000;
   --muted: #625a53;
   --line: #e8e3de;
@@ -56,7 +57,7 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 3px solid #a5570466;
+  outline: 3px solid #ec5f0a66;
   outline-offset: 2px;
 }
 
@@ -335,14 +336,14 @@ h2 {
   border: 1px solid var(--brand);
   border-radius: 16px;
   background: var(--brand);
-  box-shadow: 0 12px 28px #a557041c;
+  box-shadow: 0 12px 28px #ec5f0a1c;
 }
 
 .welcome .eyebrow,
 .welcome h2,
 .welcome p,
 .welcome-orb {
-  color: #fff;
+  color: var(--brand-ink);
 }
 
 .welcome h2 {
@@ -637,7 +638,7 @@ h2 {
 .primary,
 .primary:hover,
 .auth-submit {
-  color: #fff;
+  color: var(--brand-ink);
   background: var(--brand);
   border: 1px solid var(--brand);
 }
@@ -647,7 +648,7 @@ h2 {
   color: #fff;
   background: var(--brand-hover);
   border-color: var(--brand-hover);
-  box-shadow: 0 5px 14px #a5570426;
+  box-shadow: 0 5px 14px #ec5f0a26;
 }
 
 .secondary {
@@ -680,7 +681,7 @@ h2 {
 
 .registration-search:focus-within {
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px #a5570414;
+  box-shadow: 0 0 0 3px #ec5f0a14;
 }
 
 .registration-search svg {
@@ -1382,7 +1383,7 @@ h2 {
   min-width: 0;
   min-height: 82px;
   overflow: hidden;
-  border: 1px solid #e7c98f;
+  border: 1px solid var(--brand-line);
   border-radius: 10px;
   color: #292524;
   background: #fff;
@@ -1415,8 +1416,8 @@ h2 {
   flex: none;
   place-items: center;
   border-radius: 4px;
-  color: #fffbeb;
-  background: #92400e;
+  color: var(--brand-ink);
+  background: var(--brand);
 }
 
 .flight-plane-badge svg {
@@ -1430,7 +1431,7 @@ h2 {
   min-width: 0;
   flex: 0 0 28%;
   overflow: hidden;
-  background: linear-gradient(135deg, #fbf5eb, #f3e2c7 58%, #e2c290);
+  background: linear-gradient(135deg, var(--brand-soft), #ffe2ce 58%, var(--brand-line));
 }
 
 .flight-art-wave {
@@ -1474,7 +1475,7 @@ h2 {
   width: 70px;
   max-width: 84%;
   height: auto;
-  filter: drop-shadow(0 2px 2px #78350f38);
+  filter: drop-shadow(0 2px 2px #ec5f0a38);
   transform: translate(-43%, -50%);
   transition: transform 300ms ease;
 }
@@ -1502,7 +1503,7 @@ h2 {
 
 .flight-date-card:hover {
   border-color: #d6aa59;
-  box-shadow: 0 3px 8px #78350f1c;
+  box-shadow: 0 3px 8px #ec5f0a1c;
 }
 
 .flight-date-card:hover .flight-card-airplane {
@@ -1536,7 +1537,7 @@ h2 {
   min-width: 0;
   align-items: center;
   gap: 5px;
-  color: #92400e;
+  color: var(--brand-hover);
 }
 
 .flight-date-main > svg {
@@ -1615,7 +1616,7 @@ h2 {
   width: 11px;
   height: 11px;
   flex: none;
-  color: #92400eb3;
+  color: var(--brand-hover);
 }
 
 .flight-passenger-count strong {
@@ -1626,11 +1627,11 @@ h2 {
   width: 1px;
   height: 11px;
   flex: none;
-  background: #e7c98f;
+  background: var(--brand-line);
 }
 
 .flight-view-group {
-  color: #92400e;
+  color: var(--brand-hover);
   font-weight: 700;
 }
 
