@@ -145,11 +145,11 @@
 .metrics h3,.activity-head,.balances { display: flex; align-items: center; justify-content: space-between; gap: 6px }
 .metrics h3 { font-size: 14px }
 .payment-counts { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px }
-.payment-counts span { padding:5px 8px; border-radius:8px; font-size:12px; color:#146551; background:#e6f6f1 }
-.payment-counts span + span { color:#9b390e; background:#fff0e1 }
+.payment-counts button { padding:5px 8px; border-radius:8px; font-size:12px; color:#146551; background:#e6f6f1 }
+.payment-counts button + button { color:#9b390e; background:#fff0e1 }
 .payment-counts b { margin-left:3px; font-variant-numeric:tabular-nums }
 @media (max-width:520px) {
-  .payment-counts span { display:flex; justify-content:space-between; width:100% }
+  .payment-counts button { display:flex; justify-content:space-between; width:100% }
 }
 .metrics h3 > * {
   display: grid;
@@ -191,7 +191,7 @@
 .meter strong { position:absolute; bottom:0; left:0; width:100%; font-size:29px }
 .balances { margin-top:20px; padding-top:14px; border-top:1px solid #ece5df; text-align:left }
 .balances strong { font-size:17px; margin:5px 0 0 }
-.balances div:last-child { text-align:right }
+.balances button:last-child { text-align:right }
 .insights .dashboard-chart { max-width:none; width:100% }
 .insights .dashboard-chart-content { margin-top:16px }
 @media (max-width:1080px) {
@@ -275,4 +275,32 @@
   .report-scroll tr { break-inside:avoid }
   .report-page .report-sheet :is(th,td) { padding:7px 4px }
   .report-stats { margin:12px 0 }
+}
+
+.payment-counts button,.balances button { border:0; cursor:pointer; min-height:32px; font-weight:600 }
+.balances button { text-align:left; background:transparent; color:inherit; font-size:inherit; padding:6px; border-radius:10px }
+.payment-counts button:hover,.balances button:hover { box-shadow:0 0 0 1px #c16528; transform:translateY(-1px) }
+.payment-list { width:min(560px,94vw); padding:0; border:none; color:var(--ink); border-radius:22px; box-shadow:0 22px 80px #2b170f38 }
+.payment-list::backdrop { background:#2f1c1759; backdrop-filter:blur(5px) }
+.payment-body { display:flex; flex-direction:column; gap:16px; padding:clamp(16px,4vw,26px); max-height:82dvh }
+.payment-body h2 { margin:5px 0 0; font-size:20px }
+.payment-body .secondary { font-size:17px }
+.payment-body input { width:100%; padding:12px; border:1px solid #ded5cf; border-radius:12px; background:#faf9f8; font-size:14px }
+.payment-body ul { margin:0; padding:0; overflow:auto; overscroll-behavior:contain }
+.payment-body li { display:flex; justify-content:space-between; gap:12px; padding:14px 4px; border-bottom:1px solid #eee5df; font-size:14px; overflow-wrap:anywhere }
+.payment-body li div:last-child { text-align:right }
+.payment-body small { display:block; color:#6c5e55; margin-top:5px; font-size:12px }
+.app main > .dashboard-loading,.dashboard-loading article { animation:none }
+.dashboard-loading i { display:block; height:20px; margin:12px 0; width:68%; border-radius:10px; background:linear-gradient(105deg,#eeeae7 30%,#faf8f6 48%,#eeeae7 66%); background-size:250% 100% }
+.dashboard-loading i:nth-child(2) { width:46%; height:32px }
+.dashboard-loading i:last-child { width:100%; height:36px }
+.dashboard-loading .graphs i:last-child { height:235px }
+.dashboard-loading > article i:last-child { height:105px }
+@media (prefers-reduced-motion:no-preference) {
+  .dashboard-loading i { animation:shimmer 1.25s linear infinite }
+  .payment-list[open] { animation:arrive .2s ease-out }
+}
+@keyframes shimmer { from { background-position:100% 0 } to { background-position:-65% 0 } }
+@media (prefers-reduced-motion:reduce) {
+  .payment-counts button:hover,.balances button:hover { transform:none }
 }

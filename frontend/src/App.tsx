@@ -23,7 +23,6 @@ type UserFormData = { fullName: string; email: string; username: string; passwor
 type UserDetailsForm = { fullName: string; email: string; username: string; password: string; confirmPassword: string }
 type PasswordFormData = { password: string; confirmPassword: string }
 const emptyUser: UserFormData = { fullName: '', email: '', username: '', password: '', confirmPassword: '', branch: 'hargeisa' }
-const initialStats: Stats = { byType: [], total: 0, totalMoney: 0, totalPaid: 0, totalUnpaid: 0 }
 
 const utcDayFromDateInput = (date: string) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
@@ -60,7 +59,6 @@ function App() {
   const [selectedFlightGroup, setSelectedFlightGroup] = useState<FlightGroup | null>(null)
   const [deletedRecords, setDeletedRecords] = useState<DeletedRecord[]>([])
   const [users, setUsers] = useState<AuthUser[]>([])
-  const [stats, setStats] = useState(initialStats)
   const [editing, setEditing] = useState<Registration | null>(null)
   const [selectedRegistration, setSelectedRegistration] = useState<{ type: RegistrationType; record: Registration } | null>(null)
   const [registrationReturnView, setRegistrationReturnView] = useState<View | null>(null)
@@ -79,7 +77,6 @@ function App() {
   const dashboard = authUser?.branch || 'hargeisa'
   const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('cabiir-token') || ''}` })
   const logout = () => { localStorage.removeItem('cabiir-token'); localStorage.removeItem('cabiir-user'); setAuthUser(null); setAuthScreen('welcome'); setView('overview') }
-  const loadStats = async () => { const response = await fetch(`${API}/overview`, { headers: headers() }); if (response.ok) setStats(await response.json()) }
   const loadRecords = async (type: RegistrationType) => { try { const response = await fetch(`${API}/${type}`, { headers: headers() }); if (response.ok) setRecords(await response.json()) } catch { setNotice('API unavailable. Start the backend to load records.') } }
   const loadFlights = async (): Promise<FlightGroup[] | null> => {
     try {
@@ -95,7 +92,7 @@ function App() {
   }
   const loadRecycle = async () => { const response = await fetch(`${API}/recycle-bin`, { headers: headers() }); if (response.ok) setDeletedRecords(await response.json()) }
   const loadUsers = async () => { const response = await fetch(`${API}/users`, { headers: headers() }); if (response.ok) setUsers(await response.json()) }
-  useEffect(() => { if (!authUser) return; if (view === 'overview') loadStats(); if (view === 'flights') loadFlights(); if (view === 'recycle') loadRecycle(); if (view === 'users') loadUsers(); if (view === 'cumrah' || view === 'hajj' || view === 'visitors') loadRecords(view) }, [view, authUser])
+  useEffect(() => { if (!authUser) return; if (view === 'flights') loadFlights(); if (view === 'recycle') loadRecycle(); if (view === 'users') loadUsers(); if (view === 'cumrah' || view === 'hajj' || view === 'visitors') loadRecords(view) }, [view, authUser])
   useEffect(() => { if (authUser?.profileImage) fetch(`${API}/manager/profile`, { headers: headers() }).then(response => response.ok ? response.blob() : Promise.reject()).then(blob => setProfile(URL.createObjectURL(blob))).catch(() => setProfile('')); if (authUser?.logoImage) fetch(`${API}/manager/logo`, { headers: headers() }).then(response => response.ok ? response.blob() : Promise.reject()).then(blob => setLogo(URL.createObjectURL(blob))).catch(() => setLogo('')) }, [authUser])
   useEffect(() => { const openUserForm = () => { setUserForm(emptyUser); setView('new-user'); setMobileNav(false) }; window.addEventListener('open-user-form', openUserForm); return () => window.removeEventListener('open-user-form', openUserForm) }, [])
   const openForm = (type: RegistrationType, record?: Registration, returnView?: View) => { setView(`new-${type}`); setFormReturnView(returnView || null); setEditing(record || null); setForm(record ? { ...emptyForm, ...record, moneyAmount: String(record.moneyAmount) } : emptyForm); setPassportFile(null); setMobileNav(false) }
@@ -132,7 +129,7 @@ function App() {
       const returnView = formReturnView
       setView(returnView || type)
       setFormReturnView(null)
-      const [, , refreshedGroups] = await Promise.all([loadRecords(type), loadStats(), loadFlights()])
+      const [, refreshedGroups] = await Promise.all([loadRecords(type), loadFlights()])
       if ((returnView === 'flight-manage' || registrationReturnView === 'flight-manage') && refreshedGroups) {
         const matchingGroup = refreshedGroups.find(group => group.type === type && group.goDate === form.goDate && group.backDate === form.backDate)
         setSelectedFlightGroup(matchingGroup || null)
@@ -148,7 +145,7 @@ function App() {
     if (response.ok) {
       setRecords(current => current.filter(record => record._id !== id))
       setNotice('Record moved to the Recycle Bin.')
-      const [, , refreshedGroups] = await Promise.all([loadRecords(type), loadStats(), loadFlights()])
+      const [, refreshedGroups] = await Promise.all([loadRecords(type), loadFlights()])
       if (view === 'flight-manage' && selectedFlightGroup && refreshedGroups) {
         const matchingGroup = refreshedGroups.find(group => group.type === selectedFlightGroup.type && group.goDate === selectedFlightGroup.goDate && group.backDate === selectedFlightGroup.backDate)
         setSelectedFlightGroup(matchingGroup || null)
@@ -186,7 +183,7 @@ function App() {
       setRecords(current => current.filter(record => !deletedIds.has(record._id)))
     }
     try {
-      const [refreshedGroups] = await Promise.all([loadFlights(), loadStats()])
+      const refreshedGroups = await loadFlights()
       if (!refreshedGroups) errors.push('Flight groups could not be refreshed.')
       else if (view === 'flight-manage' && selectedFlightGroup) {
         const matchingGroup = refreshedGroups.find(candidate =>
@@ -213,8 +210,8 @@ function App() {
     setRegistrationReturnView(null)
     setView(returnView === 'flight-manage' ? 'flights' : returnView)
   }
-  const restore = async (id: string) => { const response = await fetch(`${API}/recycle-bin/${id}/restore`, { method: 'POST', headers: headers() }); if (response.ok) { setDeletedRecords(deletedRecords.filter(record => record._id !== id)); setNotice('Record restored.'); await Promise.all([loadStats(), loadFlights()]) } }
-  const permanentlyDelete = async (id: string) => { if (!confirm('Permanently delete this record? This cannot be undone.')) return; const response = await fetch(`${API}/recycle-bin/${id}`, { method: 'DELETE', headers: headers() }); if (response.ok) { setDeletedRecords(deletedRecords.filter(record => record._id !== id)); setNotice('Record permanently deleted.'); await loadStats() } else { const data = await response.json().catch(() => ({})); setNotice(data.message || `Delete failed (${response.status}).`) } }
+  const restore = async (id: string) => { const response = await fetch(`${API}/recycle-bin/${id}/restore`, { method: 'POST', headers: headers() }); if (response.ok) { setDeletedRecords(deletedRecords.filter(record => record._id !== id)); setNotice('Record restored.'); await loadFlights() } }
+  const permanentlyDelete = async (id: string) => { if (!confirm('Permanently delete this record? This cannot be undone.')) return; const response = await fetch(`${API}/recycle-bin/${id}`, { method: 'DELETE', headers: headers() }); if (response.ok) { setDeletedRecords(deletedRecords.filter(record => record._id !== id)); setNotice('Record permanently deleted.') } else { const data = await response.json().catch(() => ({})); setNotice(data.message || `Delete failed (${response.status}).`) } }
   const submitUser = async (event: FormEvent) => { event.preventDefault(); const response = await fetch(`${API}/auth/register`, { method: 'POST', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify(userForm) }); const data = await response.json(); if (response.ok) { setNotice(`${userForm.branch === 'jidda' ? 'Jidda' : 'Hargeisa'} user created.`); setUserForm(emptyUser); setView('users'); await loadUsers() } else setNotice(data.message || 'Could not create user.') }
   const deleteUser = async (id: string) => { if (!confirm('Delete this user?')) return; const response = await fetch(`${API}/users/${id}`, { method: 'DELETE', headers: headers() }); if (response.ok) { setUsers(users.filter(user => user.id !== id)); setNotice('User deleted.') } else { const data = await response.json().catch(() => ({})); setNotice(data.message || `Delete failed (${response.status}).`) } }
   const openAccountForm = () => { setUserDetailsForm({ fullName: authUser?.fullName || '', email: authUser?.email || '', username: authUser?.username || '', password: '', confirmPassword: '' }); setView('edit-account') }
@@ -304,7 +301,7 @@ function App() {
     <main key={view}>
       <header><button className="mobile-toggle" onClick={() => setMobileNav(true)}>☰</button><div><div className="crumb">{authUser.role === 'superadmin' ? 'Admin dashboard · Hargeisa' : dashboard}</div><h1>{view === 'reports' ? 'Report' : view === 'overview' ? `${authUser.fullName}, welcome back` : view === 'registration-detail' ? `${labels[selectedRegistration?.type || 'cumrah']} Registration Details` : view === 'flight-manage' ? `${labels[selectedFlightGroup?.type || 'cumrah']} Flight Group` : view === 'flights' ? 'Flights' : view === 'recycle' ? 'Recycle Bin' : view === 'users' ? 'Created users' : view === 'new-user' ? 'Create user' : view === 'edit-user' ? 'Update user' : view === 'edit-account' ? 'Update profile' : view === 'change-user-password' ? 'Change password' : view.startsWith('new-') ? `${editing ? 'Edit' : 'Register'} ${labels[view.replace('new-', '') as RegistrationType]}` : `${labels[view as RegistrationType]} Registrations`}</h1></div><div className="header-actions"><span className="date">{new Date().toLocaleDateString()}</span></div></header>
       {notice && <div className="notice">{notice}<button onClick={() => setNotice('')}>×</button></div>}
-      {view === 'overview' ? <Overview stats={stats} />
+      {view === 'overview' ? <Dashboard />
         : view === 'reports' ? <Reports />
         : view === 'flights' ? null
           : view === 'recycle' ? <RecycleBin records={deletedRecords} restore={restore} permanentlyDelete={permanentlyDelete} />
@@ -601,27 +598,103 @@ function ActivityChart({ monthly = [] }: Pick<Stats, 'monthly'>) {
   </article>
 }
 
-function PaymentCounts({ total, paid }: { total: number; paid: number }) {
-  return <div className="payment-counts" aria-label="Registration counts">
-    <span>Paid <b>{paid.toLocaleString()}</b></span>
-    <span>Unpaid <b>{(total - paid).toLocaleString()}</b></span>
+type PaymentFilter = { status: 'paid' | 'unpaid'; type?: RegistrationType }
+type PaymentRow = Pick<Registration, '_id' | 'registrationNumber' | 'fullName' | 'phone' | 'date' | 'moneyAmount'> & { type: RegistrationType }
+
+function useDashboardData<T>(path: string) {
+  const [result, setResult] = useState<{ data?: T; failed?: boolean }>({})
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    async function load() {
+      const response = await fetch(API + path, {
+        headers: { Authorization: 'Bearer ' + localStorage.getItem('cabiir-token') },
+        signal, cache: 'no-store'
+      })
+      if (!response.ok) throw new Error()
+      const data = await response.json()
+      if (!signal.aborted) setResult({ data })
+    }
+    load().catch(() => { if (!signal.aborted) setResult({ failed: true }) })
+    return () => controller.abort()
+  }, [path, attempt])
+  return { ...result, retry: () => { setResult({}); setAttempt(n => n + 1) } }
+}
+
+function Dashboard() {
+  const { data, failed, retry } = useDashboardData<Stats>('/overview')
+  if (failed) return <section className="content insights"><article role="alert">Could not load dashboard data. <button className="secondary" onClick={retry}>Retry</button></article></section>
+  if (data) return <Overview stats={data}/>
+  return <section className="content insights dashboard-loading" role="status" aria-label="Loading dashboard" aria-busy="true">
+    <div className="metrics">{[1,2,3,4].map(i => <article key={i}><i/><i/><i/></article>)}</div>
+    <div className="graphs"><article><i/><i/></article><article><i/><i/></article></div>
+    <article><i/><i/></article>
+  </section>
+}
+
+function PaymentList({ filter, dismiss }: { filter: PaymentFilter; dismiss: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [query, setQuery] = useState('')
+  const params = new URLSearchParams({ status: filter.status })
+  if (filter.type) params.set('type', filter.type)
+  const { data, failed, retry } = useDashboardData<PaymentRow[]>('/overview/registrations?' + params)
+  useEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    return () => element.close()
+  }, [])
+  const status = filter.status === 'paid' ? 'Paid' : 'Unpaid'
+  const search = query.trim().toLowerCase()
+  const matches = data?.filter(row => [row.fullName, row.phone, row.registrationNumber, labels[row.type]]
+    .some(value => String(value ?? '').toLowerCase().includes(search)))
+  return <dialog ref={dialog} className="payment-list" aria-labelledby="payment-title" onCancel={dismiss}
+    onClick={e => { if (e.target === e.currentTarget) dismiss() }}>
+    <div className="payment-body">
+      <div className="activity-head">
+        <div><span className="eyebrow">{filter.type ? labels[filter.type] : 'All services'}</span>
+          <h2 id="payment-title">{status} registrations {data && <small>({data.length})</small>}</h2>
+        </div>
+        <button className="secondary" onClick={dismiss} aria-label="Close list">×</button>
+      </div>
+      {failed ? <p role="alert">Could not load registrations. <button className="secondary" onClick={retry}>Retry</button></p>
+        : !matches ? <div role="status" aria-label="Loading registrations" className="dashboard-loading"><i/><i/><i/></div>
+        : <>
+          <input type="search" placeholder="Search name, phone, ID or service" aria-label="Search registrations" value={query} onChange={e => setQuery(e.target.value)}/>
+          {matches.length === 0 && <p role="status">{search ? 'No matches found.' : 'No ' + filter.status + ' registrations.'}</p>}
+          <ul>{matches.map(row => <li key={row._id}>
+            <div><b>{row.fullName}</b><small>{labels[row.type]} · #{row.registrationNumber ?? '—'} · {row.date}</small>
+              {row.phone && <small>{row.phone}</small>}</div>
+            <div><b>{formatMetric(row.moneyAmount, true)}</b><small>{status}</small></div>
+          </li>)}</ul>
+        </>}
+    </div>
+  </dialog>
+}
+
+function PaymentCounts({ total, paid, type, open }: { total: number; paid: number; type?: RegistrationType; open: (filter: PaymentFilter) => void }) {
+  const service = type ? labels[type] : 'all services'
+  return <div className="payment-counts">
+    <button aria-haspopup="dialog" aria-label={'Paid ' + paid + ', ' + service} onClick={() => open({ status: 'paid', type })}>Paid <b>{paid.toLocaleString()}</b></button>
+    <button aria-haspopup="dialog" aria-label={'Unpaid ' + (total-paid) + ', ' + service} onClick={() => open({ status: 'unpaid', type })}>Unpaid <b>{(total - paid).toLocaleString()}</b></button>
   </div>
 }
 
 function Overview({ stats }: { stats: Stats }) {
+  const [filter, setFilter] = useState<PaymentFilter | null>(null)
   const paidCount = stats.byType.reduce((sum, row) => sum + row.paidCount, 0)
   const ratio = stats.totalMoney ? stats.totalPaid / stats.totalMoney : 0
   const types = ['cumrah','hajj','visitors'] as const
   return <section className="content insights">
     <div className="metrics">
       <article><h3>Total amount <span>$</span></h3><CountUp value={stats.totalMoney} money/><small>All registrations</small>
-        <PaymentCounts total={stats.total} paid={paidCount}/>
+        <PaymentCounts open={setFilter} total={stats.total} paid={paidCount}/>
       </article>
       {types.map(type => {
         const data = stats.byType.find(item => item.type === type)
         return <article key={type}><h3>{labels[type]} <SidebarIcon name={type}/></h3>
           <CountUp value={data?.count || 0}/><small>Registrations</small>
-          <PaymentCounts total={data?.count ?? 0} paid={data?.paidCount ?? 0}/>
+          <PaymentCounts open={setFilter} type={type} total={data?.count ?? 0} paid={data?.paidCount ?? 0}/>
         </article>
       })}
     </div>
@@ -637,9 +710,13 @@ function Overview({ stats }: { stats: Stats }) {
           <strong>{(ratio*100).toFixed(1)}%</strong>
         </div>
         <small>Amount collected</small>
-        <div className="balances"><div>Paid<CountUp money value={stats.totalPaid}/></div><div>Unpaid<CountUp money value={stats.totalUnpaid}/></div></div>
+        <div className="balances">
+          <button aria-haspopup="dialog" onClick={() => setFilter({ status: 'paid' })}>Paid<CountUp money value={stats.totalPaid}/></button>
+          <button aria-haspopup="dialog" onClick={() => setFilter({ status: 'unpaid' })}>Unpaid<CountUp money value={stats.totalUnpaid}/></button>
+        </div>
       </article>
     </div>
+    {filter && <PaymentList filter={filter} dismiss={() => setFilter(null)}/>}
     <DonutChart title="Registration distribution" centerValue={stats.total.toLocaleString()} centerLabel="registrations"
       items={types.map((type,i) => ({label: labels[type], value: stats.byType.find(row => row.type === type)?.count || 0, color: ['#c6611e','#227c71','#694536'][i]}))}/>
   </section>
