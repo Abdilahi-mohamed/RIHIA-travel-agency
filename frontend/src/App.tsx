@@ -12,7 +12,7 @@ type RegistrationType = 'cumrah' | 'hajj' | 'visitors'
 type View = 'reports' | 'overview' | RegistrationType | 'registration-detail' | 'flights' | 'flight-manage' | 'recycle' | 'users' | 'edit-user' | 'edit-account' | 'change-user-password' | `new-${RegistrationType}` | 'new-user'
 type PassportScan = { filename: string; originalName: string; mimetype: string }
 type Registration = { _id: string; registrationNumber?: number; fullName: string; phone?: string; passportNumber: string; date: string; goDate: string; backDate: string; hotel?: string; places?: string; reference: string; moneyAmount: number; paid: boolean; photo?: PassportScan; passportScan?: PassportScan; createdAt?: string }
-type FlightGroup = { type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'registrationNumber' | 'fullName' | 'phone' | 'passportNumber' | 'date' | 'goDate' | 'backDate' | 'hotel' | 'places' | 'reference' | 'moneyAmount' | 'paid' | 'passportScan' | 'photo'> & { type: RegistrationType })[] }
+type FlightGroup = { flightNumber?: number; type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'registrationNumber' | 'fullName' | 'phone' | 'passportNumber' | 'date' | 'goDate' | 'backDate' | 'hotel' | 'places' | 'reference' | 'moneyAmount' | 'paid' | 'passportScan' | 'photo'> & { type: RegistrationType })[] }
 type DeletedRecord = { _id: string; originalId: string; recordType: RegistrationType | 'user'; record: Registration & Partial<AuthUser>; deletedAt: string; deletedBy?: { fullName?: string; username?: string } }
 type AuthUser = { id: string; fullName: string; email?: string; username: string; branch: 'hargeisa' | 'jidda'; role?: 'manager' | 'superadmin'; profileImage: boolean; logoImage?: boolean; createdAt?: string }
 type Stats = { monthly?: { month: string; count: number; paidCount: number }[]; byType: { type: RegistrationType; count: number; paidCount: number; money: number; paid: number }[]; total: number; totalMoney: number; totalPaid: number; totalUnpaid: number }
@@ -1071,13 +1071,13 @@ function FlightsSection({ groups, activeType, setActiveType, openGroup }: { grou
                 type="button"
                 className="flight-date-open"
                 onClick={() => openGroup(group)}
-                aria-label={`Open ${labels[activeType]} flight group departing ${formatDate(group.goDate)} and returning ${formatDate(group.backDate)}`}
+                aria-label={`Open ${labels[activeType]} flight group${group.flightNumber ? ` #${group.flightNumber}` : ''} departing ${formatDate(group.goDate)} and returning ${formatDate(group.backDate)}`}
               >
                 <span className="flight-date-card-top">
                   <span className="flight-plane-badge" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z" /></svg>
                   </span>
-                  <span className="flight-date-label">Go / Back Dates</span>
+                  <span className="flight-date-label">{group.flightNumber ? `Flight #${group.flightNumber}` : 'Go / Back Dates'}</span>
                   {status && <span className={`flight-status-badge flight-status-${status.kind}`}>
                     {status.kind === 'pending' && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>}
                     {status.label}
@@ -1136,7 +1136,7 @@ function FlightManagementPage({ group, onBack, openForm, openDetails, remove, da
         <button className="secondary details-back" onClick={onBack}>← Back to Flights</button>
         <div className="details-page-heading">
           <div>
-            <span className="eyebrow">{labels[type]} flight group</span>
+            <span className="eyebrow">{labels[type]} flight group{group.flightNumber ? ` #${group.flightNumber}` : ''}</span>
             <h2>{formatDate(group.goDate)} – {formatDate(group.backDate)}</h2>
             <p>Passengers on this flight group.</p>
           </div>

@@ -48,13 +48,13 @@ const restore = async (req, res, next) => {
       const { _id, __v, ...record } = deleted.record;
       const restored = new Model({ ...record, _id: deleted.originalId });
       await restored.validate();
-      restored.registrationNumber = await nextRegistrationNumber();
+      restored.registrationNumber = await nextRegistrationNumber(deleted.recordType);
       try {
         await restored.save();
         await deleted.deleteOne();
         return { data: restored };
       } catch (error) {
-        await compactRegistrationNumbers();
+        await compactRegistrationNumbers(deleted.recordType);
         throw error;
       }
     });

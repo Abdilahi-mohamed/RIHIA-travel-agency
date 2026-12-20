@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { models, RegistrationCounter } = require('../models/registrations');
+const { models, RegistrationCounter, FlightGroupId } = require('../models/registrations');
 
 const passportUploads = process.env.PASSPORT_UPLOAD_DIR ||
   path.join(__dirname, '..', 'private', 'passport-scans');
@@ -18,13 +18,33 @@ const cleanPayload = body => {
   return payload;
 };
 
-const nextRegistrationNumber = async () => {
+const nextRegistrationNumber = async type => {
   const counter = await RegistrationCounter.findOneAndUpdate(
-    { _id: 'registrations' },
+    { _id: type },
     { $inc: { sequence: 1 } },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
   return counter.sequence;
+};
+
+const getFlightNumber = async key => {
+  const existing = await FlightGroupId.findById(key).lean();
+  if (existing) return existing.flightNumber;
+
+  const flightNumber = await nextRegistrationNumber('flights');
+  try {
+    const group = await FlightGroupId.findOneAndUpdate(
+      { _id: key },
+      { $setOnInsert: { flightNumber } },
+      { returnDocument: 'after', upsert: true }
+    );
+    return group.flightNumber;
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    const group = await FlightGroupId.findById(key).lean();
+    if (!group) throw error;
+    return group.flightNumber;
+  }
 };
 
 let registrationMutationQueue = Promise.resolve();
@@ -35,33 +55,12 @@ const withRegistrationMutation = operation => {
 };
 
 const initializeRegistrationNumbers = async () => {
-  const records = (await Promise.all(Object.entries(models).map(async ([type, Model]) =>
-    (await Model.find().select('_id registrationNumber createdAt').lean()).map(record => ({ ...record, type }))
-  ))).flat();
-  records.sort((left, right) =>
-    new Date(left.createdAt || 0).getTime() - new Date(right.createdAt || 0).getTime() ||
-    String(left._id).localeCompare(String(right._id))
-  );
-  const maxExistingNumber = records.reduce((max, record) => Math.max(max, record.registrationNumber || 0), 0);
-  await RegistrationCounter.findOneAndUpdate(
-    { _id: 'registrations' },
-    { $max: { sequence: maxExistingNumber } },
-    { upsert: true }
-  );
-  for (const record of records) {
-    if (record.registrationNumber) continue;
-    const registrationNumber = await nextRegistrationNumber();
-    await models[record.type].updateOne(
-      { _id: record._id, $or: [{ registrationNumber: { $exists: false } }, { registrationNumber: null }] },
-      { $set: { registrationNumber } }
-    );
-  }
+  await Promise.all(Object.keys(models).map(compactRegistrationNumbers));
 };
 
-const compactRegistrationNumbers = async () => {
-  const records = (await Promise.all(Object.entries(models).map(async ([type, Model]) =>
-    (await Model.find().select('_id registrationNumber createdAt').lean()).map(record => ({ ...record, type }))
-  ))).flat();
+const compactRegistrationNumbers = async type => {
+  const Model = models[type];
+  const records = await Model.find().select('_id registrationNumber createdAt').lean();
   records.sort((left, right) =>
     (left.registrationNumber || Number.MAX_SAFE_INTEGER) - (right.registrationNumber || Number.MAX_SAFE_INTEGER) ||
     new Date(left.createdAt || 0).getTime() - new Date(right.createdAt || 0).getTime() ||
@@ -70,10 +69,10 @@ const compactRegistrationNumbers = async () => {
   for (const [index, record] of records.entries()) {
     const registrationNumber = index + 1;
     if (record.registrationNumber === registrationNumber) continue;
-    await models[record.type].updateOne({ _id: record._id }, { $set: { registrationNumber } });
+    await Model.updateOne({ _id: record._id }, { $set: { registrationNumber } });
   }
   await RegistrationCounter.findOneAndUpdate(
-    { _id: 'registrations' },
+    { _id: type },
     { $set: { sequence: records.length } },
     { upsert: true }
   );
@@ -111,6 +110,7 @@ const removeRegistrationFile = async scan => {
 module.exports = {
   cleanPayload,
   nextRegistrationNumber,
+  getFlightNumber,
   withRegistrationMutation,
   initializeRegistrationNumbers,
   compactRegistrationNumbers,

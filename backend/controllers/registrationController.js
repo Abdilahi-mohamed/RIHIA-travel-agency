@@ -3,6 +3,7 @@ const { models, DeletedRecord } = require('../models/registrations');
 const {
   cleanPayload,
   nextRegistrationNumber,
+  getFlightNumber,
   withRegistrationMutation,
   compactRegistrationNumbers,
   saveRegistrationFile,
@@ -26,11 +27,11 @@ const createRegistrationHandlers = type => {
       const registration = new Model(payload);
       await registration.validate();
       const saved = await withRegistrationMutation(async () => {
-        registration.registrationNumber = await nextRegistrationNumber();
+        registration.registrationNumber = await nextRegistrationNumber(type);
         try {
           return await registration.save();
         } catch (error) {
-          await compactRegistrationNumbers();
+          await compactRegistrationNumbers(type);
           throw error;
         }
       });
@@ -121,7 +122,7 @@ const createRegistrationHandlers = type => {
           deletedBy: { id: req.user._id, fullName: req.user.fullName, username: req.user.username }
         });
         await data.deleteOne();
-        await compactRegistrationNumbers();
+        await compactRegistrationNumbers(type);
         return true;
       });
       if (!deleted) return res.status(404).json({ message: 'Record not found' });
@@ -155,8 +156,11 @@ const flights = async (_, res, next) => {
       }
       grouped.get(key).passengers.push(passenger);
     }
-    const groups = Array.from(grouped.values())
-      .map(group => ({ ...group, passengerCount: group.passengers.length }))
+    const groups = (await Promise.all(Array.from(grouped, async ([key, group]) => ({
+      ...group,
+      flightNumber: await getFlightNumber(key),
+      passengerCount: group.passengers.length
+    }))))
       .sort((left, right) => right.goDate.localeCompare(left.goDate) || right.backDate.localeCompare(left.backDate));
     res.json({ groups });
   } catch (error) {
