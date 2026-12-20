@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import CameraCapture from './CameraCapture'
 import './App.css'
 import './landing.css'
 import './auth.css'
@@ -98,7 +99,7 @@ function App() {
   const openForm = (type: RegistrationType, record?: Registration, returnView?: View) => { setView(`new-${type}`); setFormReturnView(returnView || null); setEditing(record || null); setForm(record ? { ...emptyForm, ...record, moneyAmount: String(record.moneyAmount) } : emptyForm); setPassportFile(null); setMobileNav(false) }
   const openRegistrationDetails = (type: RegistrationType, record: Registration, returnView?: View) => { setSelectedRegistration({ type, record }); setRegistrationReturnView(returnView || null); setView('registration-detail'); setMobileNav(false) }
   const openFlightManagement = (group: FlightGroup) => { setSelectedFlightGroup(group); setSelectedFlightType(group.type); setView('flight-manage') }
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent, photo?: File) => {
     event.preventDefault()
     const type = view.replace('new-', '') as RegistrationType
     const { places, phone, hotel, ...common } = form
@@ -109,7 +110,6 @@ function App() {
       ...(type === 'visitors' ? { places } : {}),
       moneyAmount: Number(form.moneyAmount)
     }
-    const photo = (event.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('#traveler-photo')?.files?.[0]
     const body: FormData | string = passportFile || photo ? new FormData() : JSON.stringify(payload)
     if (body instanceof FormData) {
       Object.entries(payload).forEach(([key, value]) => { if (typeof value !== 'object') body.append(key, String(value)) })
@@ -310,7 +310,7 @@ function App() {
                 : view === 'edit-user' && editingUser ? <UserDetailsFormPage title="Update user details" form={userDetailsForm} setForm={setUserDetailsForm} submit={submitUserEdit} onCancel={() => { setEditingUser(null); setView('users') }} allowPasswordChange />
                   : view === 'edit-account' ? <UserDetailsFormPage title="Update your profile" form={userDetailsForm} setForm={setUserDetailsForm} submit={submitAccount} onCancel={() => setView('overview')} />
                     : view === 'change-user-password' && editingUser ? <PasswordFormPage user={editingUser} form={passwordForm} setForm={setPasswordForm} submit={submitPassword} onCancel={() => { setEditingUser(null); setView('users') }} />
-                : view.startsWith('new-') ? <RegistrationForm type={view.replace('new-', '') as RegistrationType} form={form} setForm={setForm} submit={submit} editing={editing} passportFile={passportFile} setPassportFile={setPassportFile} downloadPassport={downloadPassport} onCancel={() => { setEditing(null); setPassportFile(null); setView(formReturnView || (editing ? (view.replace('new-', '') as RegistrationType) : 'overview')); setFormReturnView(null) }} />
+                : view.startsWith('new-') ? <RegistrationForm key={editing?._id || view} type={view.replace('new-', '') as RegistrationType} form={form} setForm={setForm} submit={submit} editing={editing} passportFile={passportFile} setPassportFile={setPassportFile} downloadPassport={downloadPassport} onCancel={() => { setEditing(null); setPassportFile(null); setView(formReturnView || (editing ? (view.replace('new-', '') as RegistrationType) : 'overview')); setFormReturnView(null) }} />
                   : null}
       {registrationListType && <div hidden={view === 'registration-detail'}><RegistrationTable key={registrationListType} type={registrationListType} records={records} openForm={openForm} openDetails={openRegistrationDetails} remove={remove} dashboard={dashboard} /></div>}
       {view === 'registration-detail' && selectedRegistration && <RegistrationDetailsPage type={selectedRegistration.type} record={records.find(record => record._id === selectedRegistration.record._id) || selectedRegistration.record} onBack={() => { const returnView = registrationReturnView || selectedRegistration.type; setView(returnView === 'flight-manage' && !selectedFlightGroup ? 'flights' : returnView); setRegistrationReturnView(null) }} backLabel={registrationReturnView === 'flight-manage' ? 'flight groups' : `${labels[selectedRegistration.type]} registrations`} onUpdate={() => openForm(selectedRegistration.type, records.find(record => record._id === selectedRegistration.record._id) || selectedRegistration.record, 'registration-detail')} onDelete={deleteSelectedRegistration} downloadPassport={downloadPassport} viewPassport={viewPassport} />}
@@ -765,8 +765,8 @@ function TravelerPhoto({ type, record, file, fallback }: { type: RegistrationTyp
   return preview?.key === key ? <img className="traveler-photo" src={preview.url} alt="Traveler" /> : fallback
 }
 
-function PhotoPicker({ type, record }: { type: RegistrationType; record: Registration | null }) {
-  const [file, setFile] = useState<File>()
+function PhotoPicker({ type, record, file, setFile }: { type: RegistrationType; record: Registration | null; file?: File; setFile: (file?: File) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState('')
   return <div className="photo-picker">
     <span className="photo-preview">
@@ -779,7 +779,7 @@ function PhotoPicker({ type, record }: { type: RegistrationType; record: Registr
       <small aria-live="polite">{error || file?.name || 'JPG or PNG · Up to 5 MB'}</small>
     </div>
     <label className="photo-button">{file || record?.photo?.filename ? 'Change photo' : 'Upload photo'}
-      <input id="traveler-photo" type="file" accept="image/jpeg,image/png" onChange={event => {
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png" onChange={event => {
         const input = event.currentTarget
         const chosen = input.files?.[0]
         if (chosen && (chosen.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(chosen.type))) {
@@ -792,15 +792,21 @@ function PhotoPicker({ type, record }: { type: RegistrationType; record: Registr
         setFile(chosen)
       }} />
     </label>
-    {file && <button type="button" className="clear-photo" onClick={event => {
-      const input = event.currentTarget.form?.querySelector<HTMLInputElement>('#traveler-photo')
-      if (input) input.value = ''
+    <CameraCapture subject="Traveler photo" filename="traveler-photo.jpg" facingMode="user" onCapture={photo => {
+      if (inputRef.current) inputRef.current.value = ''
+      setError('')
+      setFile(photo)
+    }} />
+    {file && <button type="button" className="clear-photo" onClick={() => {
+      if (inputRef.current) inputRef.current.value = ''
       setFile(undefined)
     }}>Cancel selection</button>}
   </div>
 }
 
-function RegistrationForm({ type, form, setForm, submit, editing, passportFile, setPassportFile, downloadPassport, onCancel }: { type: RegistrationType; form: typeof emptyForm; setForm: (form: typeof emptyForm) => void; submit: (event: FormEvent) => void; editing: Registration | null; passportFile: File | null; setPassportFile: (file: File | null) => void; downloadPassport: (type: RegistrationType, id: string, name: string) => void; onCancel: () => void }) {
+function RegistrationForm({ type, form, setForm, submit, editing, passportFile, setPassportFile, downloadPassport, onCancel }: { type: RegistrationType; form: typeof emptyForm; setForm: (form: typeof emptyForm) => void; submit: (event: FormEvent, photo?: File) => void; editing: Registration | null; passportFile: File | null; setPassportFile: (file: File | null) => void; downloadPassport: (type: RegistrationType, id: string, name: string) => void; onCancel: () => void }) {
+  const [photo, setPhoto] = useState<File>()
+  const passportInput = useRef<HTMLInputElement>(null)
   const field = (name: Exclude<keyof typeof emptyForm, 'paid'>, label: string, required = true, inputType = 'text') => (
     <label>
       <span>{label}{!required && <i>Optional · leave blank if unavailable</i>}</span>
@@ -809,12 +815,12 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
   )
   return (
     <section className="content form-page">
-      <form onSubmit={submit}>
+      <form onSubmit={event => submit(event, photo)}>
         <div className="form-heading">
           <div><span className="eyebrow">Registration details</span><h2>{editing ? 'Update details' : `New ${labels[type]} registration`}</h2><p>Required fields keep each journey ready for the team.</p></div>
           <span className="form-badge">{labels[type]}</span>
         </div>
-        <PhotoPicker type={type} record={editing} />
+        <PhotoPicker type={type} record={editing} file={photo} setFile={setPhoto} />
         <div className="form-grid">
           <label className="registration-number-field">
             <span>ID number <i>{editing ? 'System assigned' : 'Assigned automatically on save'}</i></span>
@@ -838,8 +844,16 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
             </span>
           </label>
           <div className="passport-upload">
-            <label htmlFor="passport-scan"><span>Passport Scan <i>Optional · PDF, JPG, JPEG, PNG · up to 5 MB</i></span><input id="passport-scan" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setPassportFile(event.target.files?.[0] || null)} /></label>
+            <label htmlFor="passport-scan"><span>Passport Scan <i>Optional · PDF, JPG, JPEG, PNG · up to 5 MB</i></span><input ref={passportInput} id="passport-scan" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setPassportFile(event.target.files?.[0] || null)} /></label>
+            <CameraCapture subject="Passport scan" filename="passport-scan.jpg" facingMode="environment" onCapture={scan => {
+              if (passportInput.current) passportInput.current.value = ''
+              setPassportFile(scan)
+            }} />
             {passportFile && <small>Selected: {passportFile.name}</small>}
+            {passportFile && <button type="button" className="action" onClick={() => {
+              if (passportInput.current) passportInput.current.value = ''
+              setPassportFile(null)
+            }}>Cancel selection</button>}
             {editing?.passportScan && <button type="button" className="action" onClick={() => downloadPassport(type, editing._id, editing.passportScan!.originalName)}>Download current scan</button>}
           </div>
         </div>
