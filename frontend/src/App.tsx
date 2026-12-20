@@ -14,7 +14,7 @@ type Registration = { _id: string; registrationNumber?: number; fullName: string
 type FlightGroup = { type: RegistrationType; goDate: string; backDate: string; passengerCount: number; passengers: (Pick<Registration, '_id' | 'registrationNumber' | 'fullName' | 'phone' | 'passportNumber' | 'date' | 'goDate' | 'backDate' | 'hotel' | 'places' | 'reference' | 'moneyAmount' | 'paid' | 'passportScan' | 'photo'> & { type: RegistrationType })[] }
 type DeletedRecord = { _id: string; originalId: string; recordType: RegistrationType | 'user'; record: Registration & Partial<AuthUser>; deletedAt: string; deletedBy?: { fullName?: string; username?: string } }
 type AuthUser = { id: string; fullName: string; email?: string; username: string; branch: 'hargeisa' | 'jidda'; role?: 'manager' | 'superadmin'; profileImage: boolean; logoImage?: boolean; createdAt?: string }
-type Stats = { monthly?: { month: string; count: number; paidCount: number }[]; byType: { type: RegistrationType; count: number; money: number; paid: number }[]; total: number; totalMoney: number; totalPaid: number; totalUnpaid: number }
+type Stats = { monthly?: { month: string; count: number; paidCount: number }[]; byType: { type: RegistrationType; count: number; paidCount: number; money: number; paid: number }[]; total: number; totalMoney: number; totalPaid: number; totalUnpaid: number }
 const API = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://localhost:5000/api')
 const BRAND_LOGO = '/rihla-logo.webp'
 const labels: Record<RegistrationType, string> = { cumrah: 'Cumrah', hajj: 'Hajj', visitors: 'Visitor' }
@@ -294,9 +294,9 @@ function App() {
       <div className="manager"><img src={profile || `https://ui-avatars.com/api/?name=${encodeURIComponent(authUser.fullName)}&background=a55704&color=fff`} alt={authUser.fullName} /><div><button className="manager-account-button" onClick={openAccountForm}>{authUser.fullName}</button>{authUser.role === 'superadmin' && <small>Super Admin</small>}</div>{dashboard === 'hargeisa' && <label className="upload">Edit<input type="file" accept="image/*" onChange={event => uploadProfile(event.target.files?.[0])} /></label>}<button className="close-nav" aria-label="Close navigation" onClick={() => setMobileNav(false)}>×</button></div>
       <nav aria-label="Workspace">
         <button className={view === 'overview' ? 'active' : ''} onClick={() => { setView('overview'); setMobileNav(false) }}><SidebarIcon name="overview" />Overview</button>
-        <button className={view === 'reports' ? 'active' : ''} onClick={() => { setView('reports'); setMobileNav(false) }}><SidebarIcon name="reports" />Report</button>
         {navItems.map(item => <button key={item} className={view === item || view === `new-${item}` || registrationListType === item ? 'active' : ''} onClick={() => { setView(item); setMobileNav(false) }}><SidebarIcon name={item} />{labels[item]} Registrations</button>)}
         <button className={view === 'flights' || view === 'flight-manage' ? 'active' : ''} onClick={() => { setView('flights'); setMobileNav(false) }}><span className="sidebar-icon sidebar-flight-icon" aria-hidden="true">✈</span>Flights</button>
+        <button className={view === 'reports' ? 'active' : ''} onClick={() => { setView('reports'); setMobileNav(false) }}><SidebarIcon name="reports" />Report</button>
         {authUser.role === 'superadmin' && <button className={view === 'users' ? 'active' : ''} onClick={() => { setView('users'); setMobileNav(false) }}><SidebarIcon name="users" />Users</button>}
       </nav>
       <div className="sidebar-footer"><button className={view === 'recycle' ? 'active' : ''} onClick={() => { setView('recycle'); setMobileNav(false) }}><SidebarIcon name="recycle" />Recycle Bin</button><button onClick={logout}><SidebarIcon name="logout" />Log out</button><small><img className="sidebar-footer-logo" src={logo || BRAND_LOGO} alt="" />© 2026 RIHLA Travel Agency</small></div>
@@ -429,10 +429,9 @@ function DonutChart({ title, items, centerValue, centerLabel }: { title: string;
 }
 const reportPeriods = { 1: 'Monthly', 6: '6 Months', 12: 'Yearly' }
 type Duration = keyof typeof reportPeriods
-type ReportData = Omit<Stats, 'byType' | 'monthly'> & {
+type ReportData = Omit<Stats, 'monthly'> & {
   period: string
   months: Duration
-  byType: Array<Stats['byType'][number] & { paidCount: number }>
   monthly: Array<{ month: string; count: number; paidCount: number; money: number; paid: number }>
 }
 
@@ -602,16 +601,27 @@ function ActivityChart({ monthly = [] }: Pick<Stats, 'monthly'>) {
   </article>
 }
 
+function PaymentCounts({ total, paid }: { total: number; paid: number }) {
+  return <div className="payment-counts" aria-label="Registration counts">
+    <span>Paid <b>{paid.toLocaleString()}</b></span>
+    <span>Unpaid <b>{(total - paid).toLocaleString()}</b></span>
+  </div>
+}
+
 function Overview({ stats }: { stats: Stats }) {
+  const paidCount = stats.byType.reduce((sum, row) => sum + row.paidCount, 0)
   const ratio = stats.totalMoney ? stats.totalPaid / stats.totalMoney : 0
   const types = ['cumrah','hajj','visitors'] as const
   return <section className="content insights">
     <div className="metrics">
-      <article><h3>Total amount <span>$</span></h3><CountUp value={stats.totalMoney} money/><small>All registrations</small></article>
+      <article><h3>Total amount <span>$</span></h3><CountUp value={stats.totalMoney} money/><small>All registrations</small>
+        <PaymentCounts total={stats.total} paid={paidCount}/>
+      </article>
       {types.map(type => {
         const data = stats.byType.find(item => item.type === type)
         return <article key={type}><h3>{labels[type]} <SidebarIcon name={type}/></h3>
           <CountUp value={data?.count || 0}/><small>Registrations</small>
+          <PaymentCounts total={data?.count ?? 0} paid={data?.paidCount ?? 0}/>
         </article>
       })}
     </div>
