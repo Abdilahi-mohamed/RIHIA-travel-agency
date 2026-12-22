@@ -1,6 +1,6 @@
-type Point = { x: number; y: number }
+export type Point = { x: number; y: number }
 
-// Locate a light page on a contrasting surface using a small preview.
+// Estimate the surface from the frame perimeter, allowing either contrast polarity.
 export function pageCorners(data: Uint8ClampedArray, w: number, h: number) {
   const gray = new Uint8Array(w*h)
   const border: number[] = []
@@ -9,7 +9,20 @@ export function pageCorners(data: Uint8ClampedArray, w: number, h: number) {
     if (i < w || i >= w*(h-1) || i%w === 0 || i%w === w-1) border.push(gray[i])
   }
   border.sort((a,b) => a-b)
-  const threshold = border[Math.floor(border.length/2)] + 32
+  const surface = border[Math.floor(border.length/2)]
+  const deviations = border.map(value => Math.abs(value-surface)).sort((a,b) => a-b)
+  const noise = deviations[Math.floor(deviations.length/2)]
+  const contrast = new Uint8Array(gray.length)
+  for (let i = 0; i < gray.length; i++) contrast[i] = Math.abs(gray[i]-surface)
+  // Prefer strong boundaries. Retry with a lower cutoff on similar surfaces.
+  for (const cutoff of [Math.max(32,noise*3), Math.max(12,noise*2)]) {
+    const corners = findPage(contrast.slice(),w,h,cutoff)
+    if (corners) return corners
+  }
+  return undefined
+}
+
+function findPage(gray: Uint8Array, w: number, h: number, threshold: number) {
   const queue = new Int32Array(gray.length)
   let best = gray.length * 0.12
   let result: Point[] | undefined
@@ -67,17 +80,24 @@ export function projection([a,b,c,d]: Point[]) {
   }
 }
 
-export function scanPage(frame: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+export function detectPage(frame: HTMLCanvasElement) {
   const preview = document.createElement('canvas')
   const scale = Math.min(1,400/Math.max(frame.width,frame.height))
   const w = preview.width = Math.round(frame.width*scale)
   const h = preview.height = Math.round(frame.height*scale)
   const small = preview.getContext('2d')
-  if (!small) return false
+  if (!small) return undefined
   small.drawImage(frame,0,0,w,h)
   const corners = pageCorners(small.getImageData(0,0,w,h).data,w,h)
-  if (!corners) return false
-  const points = corners.map(p => ({ x: (p.x+0.5)*frame.width/w, y: (p.y+0.5)*frame.height/h }))
+  if (!corners) return undefined
+  return corners.map(p => ({ x: (p.x+0.5)*frame.width/w, y: (p.y+0.5)*frame.height/h }))
+}
+
+export function scanPage(frame: HTMLCanvasElement, ctx: CanvasRenderingContext2D, points: Point[]) {
+  for (let i = 0; i < 4; i++) {
+    const p = points[i], q = points[(i+1)%4], r = points[(i+2)%4]
+    if ((q.x-p.x)*(r.y-q.y)-(q.y-p.y)*(r.x-q.x) < frame.width*frame.height*0.005) return false
+  }
   const [a,b,c,d] = points
   const length = (p: Point,q: Point) => Math.hypot(p.x-q.x,p.y-q.y)
   const width = Math.round(Math.max(length(a,b),length(d,c)))
