@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import './camera.css'
-import { scanPage } from './scanPage'
+import { scanPage, detectPage, type Point } from './scanPage'
 
 type CameraProps = {
   subject: string
@@ -129,6 +129,30 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
   }
 
   const passport = subject === 'Passport scan'
+  const original = useRef<HTMLCanvasElement | null>(null)
+  const [points, setPoints] = useState<Point[]>([])
+  const [adjust, setAdjust] = useState(false)
+
+  function restoreScan() {
+    const frame = canvas.current!, source = original.current!
+    frame.width = source.width
+    frame.height = source.height
+    frame.getContext('2d')!.drawImage(source,0,0)
+    setError('')
+    setCrop(undefined)
+    setAdjust(true)
+  }
+
+  function applyCorners() {
+    const frame = canvas.current!
+    if (!scanPage(frame,frame.getContext('2d')!,points)) {
+      setError('Move the handles to four separate corners in clockwise order.')
+      return
+    }
+    setError('')
+    saveFrame(frame)
+  }
+
   function takePhoto(scan = false) {
     setError('')
     const source = video.current!
@@ -143,24 +167,31 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     frame.width = Math.round(source.videoWidth * scale)
     frame.height = Math.round(source.videoHeight * scale)
     context.drawImage(source, 0, 0, frame.width, frame.height)
+    original.current = null
+    let manual = false
     if (scan) {
-      try {
-        if (!scanPage(frame, context)) {
-          setError('Page not detected. Show all four corners on a dark surface or use Take and Crop.')
-          return
-        }
-      } catch {
-        setError('Scan unavailable. Try Take and Crop.')
-        return
-      }
+      const copy = document.createElement('canvas')
+      copy.width = frame.width
+      copy.height = frame.height
+      copy.getContext('2d')!.drawImage(frame,0,0)
+      original.current = copy
+      const detected = detectPage(frame)
+      setPoints(detected || [[.1,.1],[.9,.1],[.9,.9],[.1,.9]].map(([x,y]) => ({x:x*copy.width,y:y*copy.height})))
+      manual = !detected || !scanPage(frame,context,detected)
     }
+    saveFrame(frame,manual)
+  }
+
+  function saveFrame(frame: HTMLCanvasElement, manual = false) {
     setEncoding(true)
     frame.toBlob(blob => {
       setEncoding(false)
       if (!blob || blob.size > 5 * 1024 * 1024) {
+        if (original.current) restoreScan()
         setError('Could not save the image within the 5 MB limit. Try taking it again.')
         return
       }
+      setAdjust(manual)
       setPhoto({ file: new File([blob], filename, { type: 'image/jpeg' }), width: frame.width, height: frame.height })
     }, 'image/jpeg', 0.9)
   }
@@ -216,8 +247,23 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     {!ready && !error && <p role="status">Starting camera…</p>}
     {error && <p role="alert">{error}</p>}
     <video ref={video} muted playsInline hidden={!ready || !!photo} onPlaying={() => setReady(true)} />
-    <div className="camera-photo-frame" hidden={!photo} style={photo && { maxWidth: `${(crop ? 45 : 62) * photo.width / photo.height}dvh` }}>
+    <div className="camera-photo-frame" hidden={!photo} style={photo && { maxWidth: `${adjust && original.current ? 52*original.current.width/original.current.height : (crop ? 45 : 62)*photo.width/photo.height}dvh` }}>
       <canvas ref={canvas} role="img" aria-label={`Captured ${subject.toLowerCase()}`} />
+      {adjust && original.current && <svg viewBox={`0 0 ${original.current.width} ${original.current.height}`}
+        style={{position:'absolute', inset:0, width:'100%', height:'100%', touchAction:'none'}}>
+        <polygon points={points.map(p => p.x+','+p.y).join(' ')} fill="#00dbbb24" stroke="#00ffc8" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+        {points.map((p,i) => <circle key={i} cx={p.x} cy={p.y} r={original.current!.width*.05}
+          fill="#008c80" fillOpacity={0.8} stroke="white" strokeWidth={2} vectorEffect="non-scaling-stroke"
+          onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={e => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId) || encoding) return
+            const box = e.currentTarget.ownerSVGElement!.getBoundingClientRect()
+            const clamp = (v:number) => Math.min(1,Math.max(0,v))
+            const x = clamp((e.clientX-box.left)/box.width)*original.current!.width
+            const y = clamp((e.clientY-box.top)/box.height)*original.current!.height
+            setPoints(prev => prev.map((pt,j) => j===i ? {x,y} : pt))
+          }} />)}
+      </svg>}
       {crop && <div className="camera-crop-selection" aria-hidden="true" style={{
         inset: cropEdges.map(edge => `${crop[edge]}%`).join(' '),
       }} />}
@@ -230,10 +276,14 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           onChange={event => setCrop({ ...crop, [edge]: event.currentTarget.valueAsNumber })} />
       </label>)}
     </fieldset>}
-    {passport && <p role="status">{photo ? 'Check the image and choose a format' : 'For Scan, place the passport on a dark surface with all four corners visible.'}</p>}
+    {passport && <p role="status">{adjust ? 'Drag the four dots to the page corners, then tap Straighten.' : photo ? 'Check the image and choose a format' : 'For Scan, keep all four corners visible on a plain, contrasting surface.'}</p>}
     <div className="camera-actions">
       <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-      {photo ? <>
+      {adjust ? <>
+        <button type="button" className="secondary" disabled={encoding} onClick={() => { setAdjust(false); setPhoto(undefined); setError('') }}>Retake</button>
+        <button type="button" className="primary" disabled={encoding} onClick={applyCorners}>Straighten</button>
+      </> : photo ? <>
+        {original.current && !crop && <button type="button" className="secondary" disabled={encoding} onClick={restoreScan}>Adjust corners</button>}
         {crop ? <button type="button" className="secondary" disabled={encoding} onClick={() => { setCrop(undefined); setError('') }}>
           Cancel crop
         </button> : <>
