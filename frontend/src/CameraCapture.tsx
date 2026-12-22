@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import './camera.css'
+import { scanPage } from './scanPage'
 
 type CameraProps = {
   subject: string
@@ -127,7 +128,9 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     }
   }
 
-  function takePhoto() {
+  const passport = subject === 'Passport scan'
+  function takePhoto(scan = false) {
+    setError('')
     const source = video.current!
     const frame = canvas.current!
     const context = frame.getContext('2d')
@@ -140,6 +143,17 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     frame.width = Math.round(source.videoWidth * scale)
     frame.height = Math.round(source.videoHeight * scale)
     context.drawImage(source, 0, 0, frame.width, frame.height)
+    if (scan) {
+      try {
+        if (!scanPage(frame, context)) {
+          setError('Page not detected. Show all four corners on a dark surface or use Take and Crop.')
+          return
+        }
+      } catch {
+        setError('Scan unavailable. Try Take and Crop.')
+        return
+      }
+    }
     setEncoding(true)
     frame.toBlob(blob => {
       setEncoding(false)
@@ -216,6 +230,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           onChange={event => setCrop({ ...crop, [edge]: event.currentTarget.valueAsNumber })} />
       </label>)}
     </fieldset>}
+    {passport && <p role="status">{photo ? 'Check the image and choose a format' : 'For Scan, place the passport on a dark surface with all four corners visible.'}</p>}
     <div className="camera-actions">
       <button type="button" className="secondary" onClick={onClose}>Cancel</button>
       {photo ? <>
@@ -225,9 +240,9 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           <button type="button" className="secondary" onClick={() => { setPhoto(undefined); setError('') }}>Retake</button>
           <button type="button" className="secondary" onClick={() => setCrop(emptyCrop)}>Crop</button>
         </>}
-        <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto()}>{crop ? 'Use cropped photo' : 'Use photo'}</button>
+        <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto()}>{passport ? 'JPEG' : crop ? 'Use cropped photo' : 'Use photo'}</button>
         {subject === 'Passport scan' && <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto(true)}>
-          {crop ? 'Use cropped scan as PDF' : 'Use as PDF'}
+          PDF
         </button>}
       </> : <>
         {(ready || (requestedFacingMode && error)) && <button type="button" className="secondary" disabled={encoding || settingTorch} onClick={switchCamera}>
@@ -236,10 +251,10 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
         {ready && torchSupported && <button type="button" className="secondary" aria-pressed={torchEnabled} disabled={encoding || settingTorch} onClick={toggleTorch}>
           Flash
         </button>}
-        <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => {
-          setError('')
-          takePhoto()
-        }}>Take photo</button>
+        {passport ? <div role="group" aria-label="Passport capture" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, width:'100%'}}>
+          <button type="button" className="secondary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto()}>Take</button>
+          <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto(true)}>Scan</button>
+        </div> : <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto()}>Take photo</button>}
       </>}
     </div>
   </dialog>
