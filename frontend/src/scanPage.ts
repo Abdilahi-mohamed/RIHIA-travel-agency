@@ -86,10 +86,13 @@ export function scanPage(frame: HTMLCanvasElement, ctx: CanvasRenderingContext2D
   const map = projection(points)
   const source = ctx.getImageData(0,0,frame.width,frame.height).data
   const out = ctx.createImageData(width,height)
-  // Leave a small margin for rounded corners and use bilinear resampling.
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const p = map(1.03*x/width-0.015,1.03*y/height-0.015)
+  // Replace the surrounding table with an even white margin.
+  const pad = Math.max(2, Math.round(Math.min(width,height)*0.015))
+  if (Math.min(width,height) <= pad*2+1) return false
+  out.data.fill(255)
+  for (let y = pad; y < height-pad; y++) {
+    for (let x = pad; x < width-pad; x++) {
+      const p = map((x-pad)/(width-2*pad-1),(y-pad)/(height-2*pad-1))
       const px = Math.max(0,Math.min(frame.width-1.001,p.x))
       const py = Math.max(0,Math.min(frame.height-1.001,p.y))
       const i = 4*(Math.floor(py)*frame.width+Math.floor(px)), j = i+4*frame.width
@@ -99,7 +102,14 @@ export function scanPage(frame: HTMLCanvasElement, ctx: CanvasRenderingContext2D
         const bottom = source[j+channel]*(1-fx)+source[j+4+channel]*fx
         out.data[dst+channel] = top*(1-fy)+bottom*fy
       }
-      out.data[dst+3] = 255
+      // Lift neutral paper highlights gradually, keeping dark text and saturated inks.
+      const r = out.data[dst], g = out.data[dst+1], b = out.data[dst+2]
+      const low = Math.min(r,g,b)
+      const chroma = Math.max(r,g,b)-low
+      if (low > 180 && chroma < 22) {
+        const lift = Math.min(1,(low-180)/55) * (1-chroma/22)
+        for (let k = dst; k < dst+3; k++) out.data[k] += (255-out.data[k])*lift
+      }
     }
   }
   frame.width = width
