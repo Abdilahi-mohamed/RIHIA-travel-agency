@@ -932,7 +932,7 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
           </label>
           <div className="passport-upload">
             <label htmlFor="passport-scan"><span>Passport Scan <i>Optional · PDF, JPG, JPEG, PNG · up to 5 MB</i></span><input ref={passportInput} id="passport-scan" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={event => setPassportFile(event.target.files?.[0] || null)} /></label>
-            <CameraCapture subject="Passport scan" filename="passport-scan.jpg" facingMode="environment" onCapture={scan => {
+            <CameraCapture documentScan subject="Passport scan" filename="passport-scan.jpg" facingMode="environment" onCapture={scan => {
               if (passportInput.current) passportInput.current.value = ''
               setPassportFile(scan)
             }} />
