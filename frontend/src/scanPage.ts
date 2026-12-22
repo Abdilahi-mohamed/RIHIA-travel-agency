@@ -122,18 +122,60 @@ export function scanPage(frame: HTMLCanvasElement, ctx: CanvasRenderingContext2D
         const bottom = source[j+channel]*(1-fx)+source[j+4+channel]*fx
         out.data[dst+channel] = top*(1-fy)+bottom*fy
       }
-      // Lift neutral paper highlights gradually, keeping dark text and saturated inks.
-      const r = out.data[dst], g = out.data[dst+1], b = out.data[dst+2]
-      const low = Math.min(r,g,b)
-      const chroma = Math.max(r,g,b)-low
-      if (low > 180 && chroma < 22) {
-        const lift = Math.min(1,(low-180)/55) * (1-chroma/22)
-        for (let k = dst; k < dst+3; k++) out.data[k] += (255-out.data[k])*lift
-      }
     }
   }
+  whitenPaper(out.data,width,height,pad)
   frame.width = width
   frame.height = height
   ctx.putImageData(out,0,0)
   return true
+}
+
+// Estimate local paper brightness using neutral pixels only, excluding the white border.
+export function whitenPaper(data: Uint8ClampedArray, width: number, height: number, pad: number) {
+  const step = Math.max(24, Math.round(Math.min(width,height)/14))
+  const cols = Math.ceil(width/step), rows = Math.ceil(height/step)
+  const levels = new Float32Array(cols*rows)
+  const histogram = new Uint32Array(256)
+  for (let row=0; row<rows; row++) {
+    for (let col=0; col<cols; col++) {
+      histogram.fill(0)
+      let count=0, total=0
+      for (let y=Math.max(pad,row*step); y<Math.min(height-pad,(row+1)*step); y+=2) {
+        for (let x=Math.max(pad,col*step); x<Math.min(width-pad,(col+1)*step); x+=2) {
+          const i=4*(y*width+x)
+          const low=Math.min(data[i],data[i+1],data[i+2])
+          total++
+          if (low<120 || Math.max(data[i],data[i+1],data[i+2])-low>22) continue
+          histogram[low]++
+          count++
+        }
+      }
+      let paper=255
+      if (count>=Math.max(8,total*0.55)) {
+        let remaining=count*0.12
+        while (paper>120 && (remaining-=histogram[paper])>0) paper--
+      }
+      levels[row*cols+col]=paper
+    }
+  }
+  for (let y=pad; y<height-pad; y++) {
+    const v=Math.max(0,Math.min(rows-1,(y+0.5)/step-0.5))
+    const top=Math.floor(v), bottom=Math.min(rows-1,top+1), fy=v-top
+    for (let x=pad; x<width-pad; x++) {
+      const i=4*(y*width+x)
+      const low=Math.min(data[i],data[i+1],data[i+2])
+      const chroma=Math.max(data[i],data[i+1],data[i+2])-low
+      if (low<120 || chroma>=26) continue
+      const u=Math.max(0,Math.min(cols-1,(x+0.5)/step-0.5))
+      const left=Math.floor(u), right=Math.min(cols-1,left+1), fx=u-left
+      const a=levels[top*cols+left]*(1-fx)+levels[top*cols+right]*fx
+      const b=levels[bottom*cols+left]*(1-fx)+levels[bottom*cols+right]*fx
+      const paper=a*(1-fy)+b*fy
+      // Scale the local white point without flattening light gray detail.
+      const weight=Math.min(1,(26-chroma)/14,(low-110)/35,Math.max(0,1-(paper-low)/65))
+      const gain=weight*Math.min(88,255-paper)
+      for (let k=i;k<i+3;k++) data[k]+=gain
+    }
+  }
 }

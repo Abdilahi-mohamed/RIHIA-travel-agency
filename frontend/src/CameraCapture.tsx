@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffectEvent, useEffect, useId, useRef, useState } from 'react'
 import './camera.css'
 import { scanPage, detectPage, type Point } from './scanPage'
 
@@ -33,6 +33,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
   const [encoding, setEncoding] = useState(false)
   const [photo, setPhoto] = useState<{ file: File; width: number; height: number }>()
   const [crop, setCrop] = useState<typeof emptyCrop>()
+  const [cameraAttempt, setCameraAttempt] = useState(0)
   const [requestedFacingMode, setRequestedFacingMode] = useState<CameraProps['facingMode']>()
   const [activeFacingMode, setActiveFacingMode] = useState<CameraProps['facingMode']>()
   const [torchSupported, setTorchSupported] = useState(false)
@@ -63,6 +64,10 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
             width: { ideal: 1920 },
             height: { ideal: 1080 },
           },
+        }).catch((cause: unknown) => {
+          if (!active || !(cause instanceof Error) ||
+              !['OverconstrainedError','NotFoundError','NotReadableError','AbortError','TypeError'].includes(cause.name)) throw cause
+          return navigator.mediaDevices.getUserMedia({ video: true, audio: false })
         })
         if (!active) {
           camera.getTracks().forEach(track => track.stop())
@@ -70,7 +75,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
         }
         stream = camera
         const track = camera.getVideoTracks()[0]
-        const facing = track?.getSettings().facingMode
+        const facing = track?.getSettings?.().facingMode
         const capabilities: (MediaTrackCapabilities & { torch?: boolean }) | undefined = track?.getCapabilities?.()
         setActiveFacingMode(facing === 'user' || facing === 'environment' ? facing : undefined)
         setTorchSupported(capabilities?.torch === true)
@@ -97,10 +102,12 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
       preview.srcObject = null
       stream?.getTracks().forEach(track => track.stop())
     }
-  }, [preferredFacingMode, requestedFacingMode])
+  }, [preferredFacingMode, requestedFacingMode, cameraAttempt])
 
   const currentFacingMode = activeFacingMode ?? requestedFacingMode ?? preferredFacingMode
   function switchCamera() {
+    setAuto(false)
+    setCameraAttempt(n => n+1)
     setReady(false)
     setError('')
     setActiveFacingMode(undefined)
@@ -153,7 +160,62 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     saveFrame(frame)
   }
 
+  const [auto, setAuto] = useState(false)
+  const [holding, setHolding] = useState(false)
+  const captureStable = useEffectEvent(() => {
+    if (auto && ready && !photo && !encoding && !settingTorch) takePhoto(true)
+  })
+
+  useEffect(() => {
+    if (!auto || !ready || photo || encoding || settingTorch) return
+    const source = video.current!
+    const sample = document.createElement('canvas')
+    const context = sample.getContext('2d', { willReadFrequently: true })
+    if (!context) {
+      setAuto(false)
+      setError('Camera preview unavailable. Try Take.')
+      return
+    }
+    let anchor: Point[] | undefined
+    let count = 0
+    const timer = window.setInterval(() => {
+      if (document.hidden || source.readyState < 2 || !source.videoWidth || !source.videoHeight) {
+        count = 0
+        anchor = undefined
+        setHolding(false)
+        return
+      }
+      try {
+        const scale = 320 / Math.max(source.videoWidth,source.videoHeight)
+        const w = Math.round(source.videoWidth*scale), h = Math.round(source.videoHeight*scale)
+        if (sample.width !== w || sample.height !== h) {
+          sample.width = w
+          sample.height = h
+          anchor = undefined
+        }
+        context.drawImage(source,0,0,w,h)
+        const page = detectPage(sample)
+        const previous = anchor
+        if (!page || !previous || page.some((p,i) => Math.hypot(p.x-previous[i].x,p.y-previous[i].y) > 6)) {
+          anchor = page
+          count = 0
+        }
+        setHolding(Boolean(page))
+        if (page && ++count >= 4) {
+          window.clearInterval(timer)
+          captureStable()
+        }
+      } catch {
+        window.clearInterval(timer)
+        setAuto(false)
+        setError('Auto scan unavailable. Use Take or try switching cameras.')
+      }
+    }, 220)
+    return () => window.clearInterval(timer)
+  }, [auto,ready,photo,encoding,settingTorch])
+
   function takePhoto(scan = false) {
+    setAuto(false)
     setError('')
     const source = video.current!
     const frame = canvas.current!
@@ -187,7 +249,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     frame.toBlob(blob => {
       setEncoding(false)
       if (!blob || blob.size > 5 * 1024 * 1024) {
-        if (original.current) restoreScan()
+        if (original.current && photo) restoreScan()
         setError('Could not save the image within the 5 MB limit. Try taking it again.')
         return
       }
@@ -246,7 +308,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     <h2 id={title}>{subject}</h2>
     {!ready && !error && <p role="status">Starting camera…</p>}
     {error && <p role="alert">{error}</p>}
-    <video ref={video} muted playsInline hidden={!ready || !!photo} onPlaying={() => setReady(true)} />
+    <video ref={video} autoPlay muted playsInline hidden={!!photo || (!ready && !!error)} onPlaying={() => setReady(true)} />
     <div className="camera-photo-frame" hidden={!photo} style={photo && { maxWidth: `${adjust && original.current ? 52*original.current.width/original.current.height : (crop ? 45 : 62)*photo.width/photo.height}dvh` }}>
       <canvas ref={canvas} role="img" aria-label={`Captured ${subject.toLowerCase()}`} />
       {adjust && original.current && <svg viewBox={`0 0 ${original.current.width} ${original.current.height}`}
@@ -276,7 +338,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           onChange={event => setCrop({ ...crop, [edge]: event.currentTarget.valueAsNumber })} />
       </label>)}
     </fieldset>}
-    {passport && <p role="status">{adjust ? 'Drag the four dots to the page corners, then tap Straighten.' : photo ? 'Check the image and choose a format' : 'For Scan, keep all four corners visible on a plain, contrasting surface.'}</p>}
+    {passport && <p role="status">{adjust ? 'Drag the four dots to the page corners, then tap Straighten.' : photo ? 'Check the image and choose a format' : auto ? (holding ? 'Hold still — capturing automatically…' : 'Show all four corners. Tap Scan now to adjust them manually.') : 'Tap Scan for automatic capture. Keep the whole page in view.'}</p>}
     <div className="camera-actions">
       <button type="button" className="secondary" onClick={onClose}>Cancel</button>
       {adjust ? <>
@@ -303,7 +365,10 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
         </button>}
         {passport ? <div role="group" aria-label="Passport capture" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, width:'100%'}}>
           <button type="button" className="secondary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto()}>Take</button>
-          <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto(true)}>Scan</button>
+          <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => {
+            if (auto) takePhoto(true)
+            else { setHolding(false); setError(''); setAuto(true) }
+          }}>{auto ? 'Scan now' : 'Scan'}</button>
         </div> : <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto()}>Take photo</button>}
       </>}
     </div>
