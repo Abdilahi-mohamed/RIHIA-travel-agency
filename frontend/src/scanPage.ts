@@ -1,0 +1,109 @@
+type Point = { x: number; y: number }
+
+// Locate a light page on a contrasting surface using a small preview.
+export function pageCorners(data: Uint8ClampedArray, w: number, h: number) {
+  const gray = new Uint8Array(w*h)
+  const border: number[] = []
+  for (let i = 0; i < gray.length; i++) {
+    gray[i] = (data[4*i] + 2*data[4*i+1] + data[4*i+2]) >> 2
+    if (i < w || i >= w*(h-1) || i%w === 0 || i%w === w-1) border.push(gray[i])
+  }
+  border.sort((a,b) => a-b)
+  const threshold = border[Math.floor(border.length/2)] + 32
+  const queue = new Int32Array(gray.length)
+  let best = gray.length * 0.12
+  let result: Point[] | undefined
+  for (let i = 0; i < gray.length; i++) {
+    if (gray[i] < threshold) continue
+    queue[0] = i
+    gray[i] = 0
+    let count = 1
+    const scores = [-Infinity,-Infinity,-Infinity,-Infinity]
+    const corners: Point[] = []
+    for (let k = 0; k < count; k++) {
+      const p = queue[k], x = p%w, y = Math.floor(p/w)
+      const values = [-x-y,x-y,x+y,y-x]
+      for (let j = 0; j < 4; j++) {
+        if (values[j] > scores[j]) {
+          scores[j] = values[j]
+          corners[j] = { x, y }
+        }
+      }
+      for (const q of [p-w,p+w,x ? p-1 : -1,x < w-1 ? p+1 : -1]) {
+        if (gray[q] >= threshold) {
+          gray[q] = 0
+          queue[count++] = q
+        }
+      }
+    }
+    if (count <= best || corners.some(p => p.x < 2 || p.y < 2 || p.x >= w-2 || p.y >= h-2)) continue
+    let area = 0
+    let valid = true
+    for (let j = 0; j < 4; j++) {
+      const a = corners[j], b = corners[(j+1)%4], c = corners[(j+2)%4]
+      area += (a.x*b.y-a.y*b.x)/2
+      if ((b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x) < w*h*0.06) valid = false
+    }
+    if (valid && count > area*0.5 && count < area*1.25) {
+      best = count
+      result = corners
+    }
+  }
+  return result
+}
+
+// Map the unit square to the detected page, preserving straight lines.
+export function projection([a,b,c,d]: Point[]) {
+  const dx = b.x-c.x, dy = b.y-c.y, ex = d.x-c.x, ey = d.y-c.y
+  const sx = a.x-b.x+c.x-d.x, sy = a.y-b.y+c.y-d.y
+  const det = dx*ey-ex*dy
+  const g = (sx*ey-ex*sy)/det, h = (dx*sy-sx*dy)/det
+  return (u: number,v: number) => {
+    const z = 1+g*u+h*v
+    return {
+      x: (a.x*(1-u-v)+b.x*(1+g)*u+d.x*(1+h)*v)/z,
+      y: (a.y*(1-u-v)+b.y*(1+g)*u+d.y*(1+h)*v)/z,
+    }
+  }
+}
+
+export function scanPage(frame: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+  const preview = document.createElement('canvas')
+  const scale = Math.min(1,400/Math.max(frame.width,frame.height))
+  const w = preview.width = Math.round(frame.width*scale)
+  const h = preview.height = Math.round(frame.height*scale)
+  const small = preview.getContext('2d')
+  if (!small) return false
+  small.drawImage(frame,0,0,w,h)
+  const corners = pageCorners(small.getImageData(0,0,w,h).data,w,h)
+  if (!corners) return false
+  const points = corners.map(p => ({ x: (p.x+0.5)*frame.width/w, y: (p.y+0.5)*frame.height/h }))
+  const [a,b,c,d] = points
+  const length = (p: Point,q: Point) => Math.hypot(p.x-q.x,p.y-q.y)
+  const width = Math.round(Math.max(length(a,b),length(d,c)))
+  const height = Math.round(Math.max(length(a,d),length(b,c)))
+  if (width*height > 8000000) return false
+  const map = projection(points)
+  const source = ctx.getImageData(0,0,frame.width,frame.height).data
+  const out = ctx.createImageData(width,height)
+  // Leave a small margin for rounded corners and use bilinear resampling.
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const p = map(1.03*x/width-0.015,1.03*y/height-0.015)
+      const px = Math.max(0,Math.min(frame.width-1.001,p.x))
+      const py = Math.max(0,Math.min(frame.height-1.001,p.y))
+      const i = 4*(Math.floor(py)*frame.width+Math.floor(px)), j = i+4*frame.width
+      const fx = px%1, fy = py%1, dst = 4*(y*width+x)
+      for (let channel = 0; channel < 3; channel++) {
+        const top = source[i+channel]*(1-fx)+source[i+4+channel]*fx
+        const bottom = source[j+channel]*(1-fx)+source[j+4+channel]*fx
+        out.data[dst+channel] = top*(1-fy)+bottom*fy
+      }
+      out.data[dst+3] = 255
+    }
+  }
+  frame.width = width
+  frame.height = height
+  ctx.putImageData(out,0,0)
+  return true
+}
