@@ -258,6 +258,13 @@ function App() {
   }
   const uploadProfile = async (file?: File) => { if (!file) return; const body = new FormData(); body.append('profile', file); const response = await fetch(`${API}/manager/profile`, { method: 'PUT', headers: headers(), body }); if (response.ok) { setProfile(URL.createObjectURL(file)); await uploadLogo(file); setNotice('Profile and dashboard logo updated.') } }
   const uploadLogo = async (file?: File) => { if (!file) return; const body = new FormData(); body.append('logo', file); const response = await fetch(`${API}/manager/logo`, { method: 'PUT', headers: headers(), body }); if (response.ok) { setLogo(URL.createObjectURL(file)); setNotice('Dashboard logo updated.') } }
+  const loadPassport = async (type: RegistrationType, id: string, scan: PassportScan) => {
+    const response = await fetch(`${API}/${type}/${id}/passport-scan`, { headers: headers(), cache: 'no-store' })
+    if (!response.ok) throw new Error('Scan unavailable')
+    const blob = await response.blob()
+    if (!blob.size || !['application/pdf', 'image/jpeg', 'image/png'].includes(scan.mimetype)) throw new Error('Invalid scan')
+    return new File([blob], scan.originalName, { type: scan.mimetype })
+  }
   const downloadPassport = async (type: RegistrationType, id: string, name: string) => {
     const response = await fetch(`${API}/${type}/${id}/passport-scan`, { headers: headers() })
     if (!response.ok) { setNotice('Could not download the passport scan.'); return }
@@ -336,7 +343,7 @@ function App() {
                 : view.startsWith('new-') ? <RegistrationForm key={editing?._id || view} type={view.replace('new-', '') as RegistrationType} form={form} setForm={setForm} submit={submit} editing={editing} passportFile={passportFile} setPassportFile={setPassportFile} downloadPassport={downloadPassport} onCancel={() => { setEditing(null); setPassportFile(null); setView(formReturnView || (editing ? (view.replace('new-', '') as RegistrationType) : 'overview')); setFormReturnView(null) }} />
                   : null}
       {registrationListType && <div hidden={view === 'registration-detail'}><RegistrationTable key={registrationListType} type={registrationListType} records={records} openForm={openForm} openDetails={openRegistrationDetails} remove={remove} dashboard={dashboard} /></div>}
-      {view === 'registration-detail' && selectedRegistration && <RegistrationDetailsPage type={selectedRegistration.type} record={records.find(record => record._id === selectedRegistration.record._id) || selectedRegistration.record} onBack={() => { const returnView = registrationReturnView || selectedRegistration.type; setView(returnView === 'flight-manage' && !selectedFlightGroup ? 'flights' : returnView); setRegistrationReturnView(null) }} backLabel={registrationReturnView === 'flight-manage' ? 'flight groups' : `${labels[selectedRegistration.type]} registrations`} onUpdate={() => openForm(selectedRegistration.type, records.find(record => record._id === selectedRegistration.record._id) || selectedRegistration.record, 'registration-detail')} onDelete={deleteSelectedRegistration} downloadPassport={downloadPassport} viewPassport={viewPassport} />}
+      {view === 'registration-detail' && selectedRegistration && <RegistrationDetailsPage type={selectedRegistration.type} record={records.find(record => record._id === selectedRegistration.record._id) || selectedRegistration.record} onBack={() => { const returnView = registrationReturnView || selectedRegistration.type; setView(returnView === 'flight-manage' && !selectedFlightGroup ? 'flights' : returnView); setRegistrationReturnView(null) }} backLabel={registrationReturnView === 'flight-manage' ? 'flight groups' : `${labels[selectedRegistration.type]} registrations`} onUpdate={() => openForm(selectedRegistration.type, records.find(record => record._id === selectedRegistration.record._id) || selectedRegistration.record, 'registration-detail')} onDelete={deleteSelectedRegistration} downloadPassport={downloadPassport} viewPassport={viewPassport} loadPassport={loadPassport} />}
       {view === 'flight-manage' && selectedFlightGroup && <FlightManagementPage group={selectedFlightGroup} onBack={() => setView('flights')} openForm={(type, record) => openForm(type, record, 'flight-manage')} openDetails={(type, record) => openRegistrationDetails(type, record, 'flight-manage')} remove={remove} dashboard={dashboard} onDeleteGroup={deleteFlightGroup} />}
       {view === 'flights' && <FlightsSection groups={flightGroups} activeType={selectedFlightType} setActiveType={setSelectedFlightType} openGroup={openFlightManagement} />}
     </main>
@@ -828,6 +835,62 @@ function PhotoPicker({ type, record, file, setFile }: { type: RegistrationType; 
   </div>
 }
 
+function ShareScan({ file, load }: { file?: File; load?: () => Promise<File> }) {
+  const [prepared, setPrepared] = useState<File>()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const scan = file || prepared
+
+  async function share() {
+    setBusy(true)
+    setMessage('')
+    try {
+      if (!navigator.share || !navigator.canShare) {
+        setMessage('Download the scan and attach it in WhatsApp or another app.')
+        return
+      }
+      const selected = scan || await load?.()
+      if (!selected) throw new Error('Missing scan')
+      const payload = { files: [selected] }
+      if (!navigator.canShare(payload)) {
+        setMessage('Download the scan and attach it in WhatsApp or another app.')
+        return
+      }
+      // A network request can exhaust the browser’s user activation.
+      if (!scan && navigator.userActivation && !navigator.userActivation.isActive) {
+        setPrepared(selected)
+        setMessage('Scan ready. Tap Share again to choose an app.')
+        return
+      }
+      await navigator.share(payload)
+      setPrepared(undefined)
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return
+      setMessage('Could not share. Download the scan and attach it in your app.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function download() {
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = file.name
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+
+  return <>
+    <button type="button" className="action" onClick={share} disabled={busy}>
+      {busy ? 'Please wait…' : 'Share'}
+    </button>
+    {file && <button type="button" className="action" onClick={download}>Download</button>}
+    {message && <small role="status">{message}</small>}
+  </>
+}
+
 function RegistrationForm({ type, form, setForm, submit, editing, passportFile, setPassportFile, downloadPassport, onCancel }: { type: RegistrationType; form: typeof emptyForm; setForm: (form: typeof emptyForm) => void; submit: (event: FormEvent, photo?: File) => void; editing: Registration | null; passportFile: File | null; setPassportFile: (file: File | null) => void; downloadPassport: (type: RegistrationType, id: string, name: string) => void; onCancel: () => void }) {
   const [photo, setPhoto] = useState<File>()
   const passportInput = useRef<HTMLInputElement>(null)
@@ -874,6 +937,7 @@ function RegistrationForm({ type, form, setForm, submit, editing, passportFile, 
               setPassportFile(scan)
             }} />
             {passportFile && <small>Selected: {passportFile.name}</small>}
+            {passportFile && <div className="passport-actions"><ShareScan key={passportFile.lastModified} file={passportFile} /></div>}
             {passportFile && <button type="button" className="action" onClick={() => {
               if (passportInput.current) passportInput.current.value = ''
               setPassportFile(null)
@@ -940,7 +1004,7 @@ function RegistrationTable({ type, records, openForm, openDetails, remove, dashb
     </section>
   )
 }
-function RegistrationDetailsPage({ type, record, onBack, backLabel, onUpdate, onDelete, downloadPassport, viewPassport }: { type: RegistrationType; record: Registration; onBack: () => void; backLabel?: string; onUpdate: () => void; onDelete: () => void; downloadPassport: (type: RegistrationType, id: string, name: string) => void; viewPassport: (type: RegistrationType, id: string) => Promise<void> }) {
+function RegistrationDetailsPage({ type, record, onBack, backLabel, onUpdate, onDelete, downloadPassport, viewPassport, loadPassport }: { type: RegistrationType; record: Registration; onBack: () => void; backLabel?: string; onUpdate: () => void; onDelete: () => void; downloadPassport: (type: RegistrationType, id: string, name: string) => void; loadPassport: (type: RegistrationType, id: string, scan: PassportScan) => Promise<File>; viewPassport: (type: RegistrationType, id: string) => Promise<void> }) {
   const formatDate = (date: string) => date ? new Date(`${date}T00:00:00`).toLocaleDateString() : '—'
   const initials = record.fullName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'
   const item = (label: string, value: string, icon: RegistrationDetailIconName) => (
@@ -986,7 +1050,9 @@ function RegistrationDetailsPage({ type, record, onBack, backLabel, onUpdate, on
         {type === 'visitors' && item('Places to visit', record.places || '—', 'places')}
         <article className="registration-info registration-passport-card">
           <div className="registration-info-label"><span>Passport scan</span><RegistrationDetailIcon name="file" /></div>
-          {record.passportScan ? <div className="passport-actions"><button className="action" onClick={() => viewPassport(type, record._id)}>View</button><button className="action" onClick={() => downloadPassport(type, record._id, record.passportScan!.originalName)}>Download</button></div> : <strong>Not uploaded</strong>}
+          {record.passportScan ? <div className="passport-actions"><button className="action" onClick={() => viewPassport(type, record._id)}>View</button><button className="action" onClick={() => downloadPassport(type, record._id, record.passportScan!.originalName)}>Download</button>
+            <ShareScan key={record._id + record.passportScan.filename} load={() => loadPassport(type, record._id, record.passportScan!)} />
+          </div> : <strong>Not uploaded</strong>}
         </article>
       </div>
       <div className="registration-operations">
