@@ -3,6 +3,7 @@ import './camera.css'
 import { scanPage, detectPage, type Point } from './scanPage'
 
 type CameraProps = {
+  documentScan?: boolean
   subject: string
   filename: string
   facingMode: 'user' | 'environment'
@@ -23,7 +24,7 @@ export default function CameraCapture(props: CameraProps) {
   </>
 }
 
-function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCapture, onClose }: CameraProps & { onClose: () => void }) {
+function CameraDialog({ documentScan: passport = false, subject, filename, facingMode: preferredFacingMode, onCapture, onClose }: CameraProps & { onClose: () => void }) {
   const title = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const video = useRef<HTMLVideoElement>(null)
@@ -135,7 +136,20 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     }
   }
 
-  const passport = subject === 'Passport scan'
+  const [outdated, setOutdated] = useState(false)
+  useEffect(() => {
+    if (!passport || !import.meta.env.PROD) return
+    const controller = new AbortController()
+    const current = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src
+    if (!current) return
+    void fetch('/', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok ? response.text() : '')
+      .then(html => {
+        const entry = html.match(/<script[^>]+src=["'](\/assets\/index-[\w-]+\.js)["']/)?.[1]
+        if (entry && !controller.signal.aborted) setOutdated(new URL(entry,location.origin).href !== current)
+      }).catch(() => { /* A failed version check must never block the camera. */ })
+    return () => controller.abort()
+  }, [passport])
   const original = useRef<HTMLCanvasElement | null>(null)
   const [points, setPoints] = useState<Point[]>([])
   const [adjust, setAdjust] = useState(false)
@@ -162,8 +176,8 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
 
   const [auto, setAuto] = useState(false)
   const [holding, setHolding] = useState(false)
-  const captureStable = useEffectEvent(() => {
-    if (auto && ready && !photo && !encoding && !settingTorch) takePhoto(true)
+  const captureStable = useEffectEvent((manual = false) => {
+    if (auto && ready && !photo && !encoding && !settingTorch) takePhoto(true, manual)
   })
 
   useEffect(() => {
@@ -178,8 +192,10 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     }
     let anchor: Point[] | undefined
     let count = 0
+    let frames = 0
     const timer = window.setInterval(() => {
       if (document.hidden || source.readyState < 2 || !source.videoWidth || !source.videoHeight) {
+        frames = 0
         count = 0
         anchor = undefined
         setHolding(false)
@@ -201,20 +217,20 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           count = 0
         }
         setHolding(Boolean(page))
-        if (page && ++count >= 4) {
+        const stable = !!page && ++count >= 4
+        if (++frames >= 23 || stable) {
           window.clearInterval(timer)
-          captureStable()
+          captureStable(!stable)
         }
       } catch {
         window.clearInterval(timer)
-        setAuto(false)
-        setError('Auto scan unavailable. Use Take or try switching cameras.')
+        captureStable(true)
       }
     }, 220)
     return () => window.clearInterval(timer)
   }, [auto,ready,photo,encoding,settingTorch])
 
-  function takePhoto(scan = false) {
+  function takePhoto(scan = false, forceManual = false) {
     setAuto(false)
     setError('')
     const source = video.current!
@@ -237,7 +253,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
       copy.height = frame.height
       copy.getContext('2d')!.drawImage(frame,0,0)
       original.current = copy
-      const detected = detectPage(frame)
+      const detected = forceManual ? undefined : detectPage(frame)
       setPoints(detected || [[.1,.1],[.9,.1],[.9,.9],[.1,.9]].map(([x,y]) => ({x:x*copy.width,y:y*copy.height})))
       manual = !detected || !scanPage(frame,context,detected)
     }
@@ -306,6 +322,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     onClose()
   }}>
     <h2 id={title}>{subject}</h2>
+    {outdated && <p role="status">A newer scanner is available. Save your form before refreshing this page.</p>}
     {!ready && !error && <p role="status">Starting camera…</p>}
     {error && <p role="alert">{error}</p>}
     <video ref={video} autoPlay muted playsInline hidden={!!photo || (!ready && !!error)} onPlaying={() => setReady(true)} />
@@ -338,7 +355,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           onChange={event => setCrop({ ...crop, [edge]: event.currentTarget.valueAsNumber })} />
       </label>)}
     </fieldset>}
-    {passport && <p role="status">{adjust ? 'Drag the four dots to the page corners, then tap Straighten.' : photo ? 'Check the image and choose a format' : auto ? (holding ? 'Hold still — capturing automatically…' : 'Show all four corners. Tap Scan now to adjust them manually.') : 'Tap Scan for automatic capture. Keep the whole page in view.'}</p>}
+    {passport && <p role="status">{adjust ? 'Drag the four dots to the page corners, then tap Straighten.' : photo ? 'Check the image and choose a format' : auto ? (holding ? 'Hold still — capturing automatically…' : 'Show all four corners. Manual adjustment opens after 5 seconds.') : 'Tap Scan to start. Use Set corners to place the four dots yourself.'}</p>}
     <div className="camera-actions">
       <button type="button" className="secondary" onClick={onClose}>Cancel</button>
       {adjust ? <>
@@ -353,7 +370,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           <button type="button" className="secondary" onClick={() => setCrop(emptyCrop)}>Crop</button>
         </>}
         <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto()}>{passport ? 'JPEG' : crop ? 'Use cropped photo' : 'Use photo'}</button>
-        {subject === 'Passport scan' && <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto(true)}>
+        {passport && <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto(true)}>
           PDF
         </button>}
       </> : <>
@@ -366,9 +383,9 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
         {passport ? <div role="group" aria-label="Passport capture" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, width:'100%'}}>
           <button type="button" className="secondary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto()}>Take</button>
           <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => {
-            if (auto) takePhoto(true)
+            if (auto) takePhoto(true, true)
             else { setHolding(false); setError(''); setAuto(true) }
-          }}>{auto ? 'Scan now' : 'Scan'}</button>
+          }}>{auto ? 'Set corners' : 'Scan'}</button>
         </div> : <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto()}>Take photo</button>}
       </>}
     </div>
