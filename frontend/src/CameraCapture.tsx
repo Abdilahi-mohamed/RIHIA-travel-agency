@@ -151,11 +151,19 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
     }, 'image/jpeg', 0.9)
   }
 
-  function usePhoto() {
+  function usePhoto(asPdf = false) {
+    function finish(image: File, width: number, height: number) {
+      const file = asPdf ? passportPdf(image, width, height) : image
+      if (file.size > 5 * 1024 * 1024) {
+        setError('File exceeds 5 MB. Crop the scan or retake the photo.')
+        return
+      }
+      onCapture(file)
+      onClose()
+    }
     if (!photo) return
     if (!crop || cropEdges.every(edge => crop[edge] === 0)) {
-      onCapture(photo.file)
-      onClose()
+      finish(photo.file, photo.width, photo.height)
       return
     }
 
@@ -182,8 +190,7 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
         setError('Could not save the cropped image. Adjust the crop or keep the original photo.')
         return
       }
-      onCapture(new File([blob], filename, { type: 'image/jpeg' }))
-      onClose()
+      finish(new File([blob], filename, { type: 'image/jpeg' }), width, height)
     }, 'image/jpeg', 0.9)
   }
 
@@ -218,7 +225,10 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
           <button type="button" className="secondary" onClick={() => { setPhoto(undefined); setError('') }}>Retake</button>
           <button type="button" className="secondary" onClick={() => setCrop(emptyCrop)}>Crop</button>
         </>}
-        <button type="button" className="primary" disabled={encoding} onClick={usePhoto}>{crop ? 'Use cropped photo' : 'Use photo'}</button>
+        <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto()}>{crop ? 'Use cropped photo' : 'Use photo'}</button>
+        {subject === 'Passport scan' && <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto(true)}>
+          {crop ? 'Use cropped scan as PDF' : 'Use as PDF'}
+        </button>}
       </> : <>
         {(ready || (requestedFacingMode && error)) && <button type="button" className="secondary" disabled={encoding || settingTorch} onClick={switchCamera}>
           {currentFacingMode === 'user' ? 'Switch to rear camera' : 'Switch to front camera'}
@@ -233,4 +243,44 @@ function CameraDialog({ subject, filename, facingMode: preferredFacingMode, onCa
       </>}
     </div>
   </dialog>
+}
+
+function passportPdf(jpeg: File, width: number, height: number) {
+  // Embed the original camera JPEG without re-encoding or uploading it.
+  const landscape = width > height
+  const w = landscape ? 842 : 595
+  const h = landscape ? 595 : 842
+  const scale = Math.min((w - 48) / width, (h - 48) / height)
+  const x = width * scale
+  const y = height * scale
+  const draw = 'q ' + [x, 0, 0, y, (w-x)/2, (h-y)/2].map(n => n.toFixed(3)).join(' ') + ' cm /Scan Do Q\n'
+  const parts: BlobPart[] = []
+  const offsets: number[] = []
+  let size = 0
+  function append(data: string | Blob) {
+    // All PDF syntax below is ASCII, so character counts equal byte counts.
+    parts.push(data)
+    size += typeof data === 'string' ? data.length : data.size
+  }
+  function object(body: string, stream?: Blob | string) {
+    offsets.push(size)
+    append(offsets.length + ' 0 obj\n<< ' + body + ' >>\n')
+    if (stream) {
+      append('stream\n')
+      append(stream)
+      append('\nendstream\n')
+    }
+    append('endobj\n')
+  }
+  append('%PDF-1.4\n')
+  object('/Type /Catalog /Pages 2 0 R')
+  object('/Type /Pages /Kids [3 0 R] /Count 1')
+  object('/Type /Page /Parent 2 0 R /MediaBox [0 0 ' + w + ' ' + h + '] /Resources << /XObject << /Scan 4 0 R >> >> /Contents 5 0 R')
+  object('/Type /XObject /Subtype /Image /Width ' + width + ' /Height ' + height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.size, jpeg)
+  object('/Length ' + draw.length, draw)
+  const start = size
+  append('xref\n0 6\n0000000000 65535 f \n')
+  for (const offset of offsets) append(String(offset).padStart(10, '0') + ' 00000 n \n')
+  append('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + start + '\n%%EOF\n')
+  return new File(parts, 'passport-scan.pdf', { type: 'application/pdf' })
 }
