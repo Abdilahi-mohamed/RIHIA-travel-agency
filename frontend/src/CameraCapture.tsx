@@ -14,6 +14,30 @@ const cropEdges = ['top', 'right', 'bottom', 'left'] as const
 const oppositeEdge = { top: 'bottom', right: 'left', bottom: 'top', left: 'right' } as const
 const emptyCrop = { top: 0, right: 0, bottom: 0, left: 0 }
 
+function errorName(cause: unknown) {
+  return cause && typeof cause === 'object' && 'name' in cause ? String(cause.name) : ''
+}
+
+function cameraMessage(cause: unknown) {
+  switch (errorName(cause)) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+    case 'PermissionDeniedError':
+      return 'Camera blocked. Allow camera access for this site in your browser and device settings, then retry.'
+    case 'NotFoundError':
+    case 'DevicesNotFoundError':
+    case 'OverconstrainedError':
+      return 'No available camera found. Connect a camera or open this page on your phone.'
+    case 'NotReadableError':
+    case 'TrackStartError':
+    case 'AbortError':
+    case 'TimeoutError':
+      return 'Camera unavailable. Close other camera apps and tabs, check the camera privacy switch, then retry.'
+    default:
+      return 'Camera could not open. Retry or open this page directly in Chrome, Edge or Safari.'
+  }
+}
+
 export default function CameraCapture(props: CameraProps) {
   const [open, setOpen] = useState(false)
   return <>
@@ -29,6 +53,9 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
   const dialog = useRef<HTMLDialogElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const nativeInput = useRef<HTMLInputElement>(null)
+  const [cameraError, setCameraError] = useState('')
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [encoding, setEncoding] = useState(false)
@@ -39,6 +66,12 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
   const [activeFacingMode, setActiveFacingMode] = useState<CameraProps['facingMode']>()
   const [torchSupported, setTorchSupported] = useState(false)
   const [torchEnabled, setTorchEnabled] = useState(false)
+  const [original, setOriginal] = useState<HTMLCanvasElement | null>(null)
+  const [points, setPoints] = useState<Point[]>([])
+  const [adjust, setAdjust] = useState(false)
+
+  const [auto, setAuto] = useState(false)
+  const [holding, setHolding] = useState(false)
   const [settingTorch, setSettingTorch] = useState(false)
 
   useEffect(() => {
@@ -47,52 +80,99 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
     return () => modal.close()
   }, [])
 
+  const reviewing = !!photo
   useEffect(() => {
+    if (reviewing) return
     const preview = video.current!
     let active = true
     let stream: MediaStream | undefined
+    let timeout: number | undefined
+    function release() {
+      window.clearTimeout(timeout)
+      preview.srcObject = null
+      stream?.getTracks().forEach(track => track.stop())
+      stream = undefined
+    }
+
+    function failed(message: string) {
+      if (!active) return
+      release()
+      setReady(false)
+      setAuto(false)
+      setCameraError(message)
+    }
 
     async function startCamera() {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setError('Camera access requires a supported browser on HTTPS or localhost.')
+      const devices = navigator.mediaDevices
+      if (!devices?.getUserMedia) {
+        failed('Camera access is unavailable here. Open this page directly in Chrome, Edge or Safari over HTTPS.')
         return
       }
-      try {
-        const camera = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: {
-            facingMode: requestedFacingMode ? { exact: requestedFacingMode } : { ideal: preferredFacingMode },
-            width: { ideal: 1920 },
-            height: { ideal: 1080 },
-          },
-        }).catch((cause: unknown) => {
-          if (!active || !(cause instanceof Error) ||
-              !['OverconstrainedError','NotFoundError','NotReadableError','AbortError','TypeError'].includes(cause.name)) throw cause
-          return navigator.mediaDevices.getUserMedia({ video: true, audio: false })
-        })
-        if (!active) {
-          camera.getTracks().forEach(track => track.stop())
-          return
-        }
-        stream = camera
-        const track = camera.getVideoTracks()[0]
-        const facing = track?.getSettings?.().facingMode
-        const capabilities: (MediaTrackCapabilities & { torch?: boolean }) | undefined = track?.getCapabilities?.()
-        setActiveFacingMode(facing === 'user' || facing === 'environment' ? facing : undefined)
-        setTorchSupported(capabilities?.torch === true)
-        preview.srcObject = camera
-        await preview.play()
-      } catch (cause) {
+      const choices: (MediaTrackConstraints | true)[] = [{
+        facingMode: requestedFacingMode ? { exact: requestedFacingMode } : { ideal: preferredFacingMode },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      }, true]
+      let lastError: unknown
+      for (const video of choices) {
         if (!active) return
-        stream?.getTracks().forEach(track => track.stop())
-        if (cause instanceof DOMException && cause.name === 'NotAllowedError') {
-          setError('Camera access was denied. Check your browser permissions and reopen the camera.')
-        } else if (requestedFacingMode) {
-          setError('That camera is unavailable. Switch back to try the other camera.')
-        } else {
-          setError('Could not start the camera. Check that it is connected and available.')
+        try {
+          const camera = await devices.getUserMedia({ audio: false, video })
+          if (!active) {
+            camera.getTracks().forEach(track => track.stop())
+            return
+          }
+          stream = camera
+          const track = camera.getVideoTracks()[0]
+          if (!track || track.readyState !== 'live') throw new DOMException('No video', 'NotReadableError')
+          // Camera metadata and flash are optional even when streaming works.
+          try {
+            const facing = track.getSettings?.().facingMode
+            const caps: (MediaTrackCapabilities & { torch?: boolean }) | undefined = track.getCapabilities?.()
+            setActiveFacingMode(facing === 'user' || facing === 'environment' ? facing : undefined)
+            setTorchSupported(caps?.torch === true)
+          } catch {
+            setTorchSupported(false)
+          }
+          preview.muted = true
+          preview.srcObject = camera
+          await Promise.race([
+            preview.play(),
+            new Promise<never>((_, reject) => {
+              timeout = window.setTimeout(() => reject(new DOMException('Preview stalled', 'TimeoutError')), 6000)
+            }),
+          ])
+          window.clearTimeout(timeout)
+          if (!active) return
+          if (!camera.active) throw new DOMException('Camera stopped', 'NotReadableError')
+          track.addEventListener('ended', () => {
+            if (active && stream === camera) failed('Camera disconnected. Check your camera, then retry.')
+          }, { once: true })
+          setReady(true)
+          return
+        } catch (cause) {
+          if (!active) return
+          release()
+          lastError = cause
+          const name = errorName(cause)
+          if (['NotAllowedError', 'SecurityError', 'PermissionDeniedError'].includes(name)) break
+          // Allow a busy camera to release before retrying without constraints.
+          if (video === true) {
+            if (!['NotReadableError', 'TrackStartError', 'AbortError', 'TimeoutError'].includes(name)) break
+            try {
+              const cameras = (await devices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId)
+              // Windows may list an infrared sign-in sensor before the color webcam.
+              const webcams = cameras.filter(d => !/\b(IR|infrared)\b/i.test(d.label))
+              if (cameras.length > 1) {
+                for (const device of webcams.slice(0, 3)) choices.push({ deviceId: { exact: device.deviceId } })
+              }
+            } catch { /* Device lists may be restricted by the browser. */ }
+          } else if (choices.length === 2) {
+            await new Promise(resolve => window.setTimeout(resolve, 350))
+          }
         }
       }
+      failed(cameraMessage(lastError))
     }
 
     queueMicrotask(() => {
@@ -100,13 +180,17 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
     })
     return () => {
       active = false
-      preview.srcObject = null
-      stream?.getTracks().forEach(track => track.stop())
+      release()
     }
-  }, [preferredFacingMode, requestedFacingMode, cameraAttempt])
+  }, [preferredFacingMode, requestedFacingMode, cameraAttempt, reviewing])
 
   const currentFacingMode = activeFacingMode ?? requestedFacingMode ?? preferredFacingMode
-  function switchCamera() {
+  function restartCamera(mode?: CameraProps['facingMode']) {
+    setCameraError('')
+    setPhoto(undefined)
+    setAdjust(false)
+    setCrop(undefined)
+    setOriginal(null)
     setAuto(false)
     setCameraAttempt(n => n+1)
     setReady(false)
@@ -114,7 +198,7 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
     setActiveFacingMode(undefined)
     setTorchEnabled(false)
     setTorchSupported(false)
-    setRequestedFacingMode(currentFacingMode === 'user' ? 'environment' : 'user')
+    setRequestedFacingMode(mode)
   }
 
   async function toggleTorch() {
@@ -150,12 +234,9 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
       }).catch(() => { /* A failed version check must never block the camera. */ })
     return () => controller.abort()
   }, [passport])
-  const original = useRef<HTMLCanvasElement | null>(null)
-  const [points, setPoints] = useState<Point[]>([])
-  const [adjust, setAdjust] = useState(false)
 
   function restoreScan() {
-    const frame = canvas.current!, source = original.current!
+    const frame = canvas.current!, source = original!
     frame.width = source.width
     frame.height = source.height
     frame.getContext('2d')!.drawImage(source,0,0)
@@ -174,8 +255,80 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
     saveFrame(frame)
   }
 
-  const [auto, setAuto] = useState(false)
-  const [holding, setHolding] = useState(false)
+  function takePhoto(scan = false, forceManual = false) {
+    setAuto(false)
+    setError('')
+    const source = video.current!
+    if (!source.videoWidth || !source.videoHeight) {
+      setError('A camera frame is unavailable. Reopen the camera and try again.')
+      return
+    }
+
+    drawPhoto(source, source.videoWidth, source.videoHeight, scan, forceManual)
+  }
+
+  async function importPhoto(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    setEncoding(true)
+    setError('')
+    try {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      if (!dialog.current?.open) return
+      drawPhoto(image, image.naturalWidth, image.naturalHeight, passport, false)
+    } catch {
+      setEncoding(false)
+      setError('Could not read the photo. Choose a JPEG or PNG image.')
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+
+  function drawPhoto(source: CanvasImageSource, width: number, height: number, scan: boolean, forceManual: boolean) {
+    const frame = canvas.current!
+    const context = frame.getContext('2d')
+    if (!context) {
+      setEncoding(false)
+      setError('Unable to process this image. Close other tabs and retry.')
+      return
+    }
+    const scale = Math.min(1, 2560 / Math.max(width, height))
+    frame.width = Math.round(width * scale)
+    frame.height = Math.round(height * scale)
+    context.drawImage(source, 0, 0, frame.width, frame.height)
+    setOriginal(null)
+    let manual = false
+    if (scan) {
+      const copy = document.createElement('canvas')
+      copy.width = frame.width
+      copy.height = frame.height
+      copy.getContext('2d')!.drawImage(frame,0,0)
+      setOriginal(copy)
+      const detected = forceManual ? undefined : detectPage(frame)
+      setPoints(detected || [[.1,.1],[.9,.1],[.9,.9],[.1,.9]].map(([x,y]) => ({x:x*copy.width,y:y*copy.height})))
+      manual = !detected || !scanPage(frame,context,detected)
+    }
+    saveFrame(frame,manual)
+  }
+
+  function saveFrame(frame: HTMLCanvasElement, manual = false) {
+    setEncoding(true)
+    frame.toBlob(blob => {
+      setEncoding(false)
+      if (!blob || blob.size > 5 * 1024 * 1024) {
+        if (original && photo) restoreScan()
+        setError('Could not save the image within the 5 MB limit. Try taking it again.')
+        return
+      }
+      setAdjust(manual)
+      setPhoto({ file: new File([blob], filename, { type: 'image/jpeg' }), width: frame.width, height: frame.height })
+    }, 'image/jpeg', 0.9)
+  }
+
   const captureStable = useEffectEvent((manual = false) => {
     if (auto && ready && !photo && !encoding && !settingTorch) takePhoto(true, manual)
   })
@@ -186,8 +339,10 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
     const sample = document.createElement('canvas')
     const context = sample.getContext('2d', { willReadFrequently: true })
     if (!context) {
-      setAuto(false)
-      setError('Camera preview unavailable. Try Take.')
+      queueMicrotask(() => {
+        setAuto(false)
+        setError('Camera preview unavailable. Try Take.')
+      })
       return
     }
     let anchor: Point[] | undefined
@@ -230,51 +385,7 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
     return () => window.clearInterval(timer)
   }, [auto,ready,photo,encoding,settingTorch])
 
-  function takePhoto(scan = false, forceManual = false) {
-    setAuto(false)
-    setError('')
-    const source = video.current!
-    const frame = canvas.current!
-    const context = frame.getContext('2d')
-    if (!context || !source.videoWidth || !source.videoHeight) {
-      setError('A camera frame is unavailable. Reopen the camera and try again.')
-      return
-    }
-
-    const scale = Math.min(1, 2560 / Math.max(source.videoWidth, source.videoHeight))
-    frame.width = Math.round(source.videoWidth * scale)
-    frame.height = Math.round(source.videoHeight * scale)
-    context.drawImage(source, 0, 0, frame.width, frame.height)
-    original.current = null
-    let manual = false
-    if (scan) {
-      const copy = document.createElement('canvas')
-      copy.width = frame.width
-      copy.height = frame.height
-      copy.getContext('2d')!.drawImage(frame,0,0)
-      original.current = copy
-      const detected = forceManual ? undefined : detectPage(frame)
-      setPoints(detected || [[.1,.1],[.9,.1],[.9,.9],[.1,.9]].map(([x,y]) => ({x:x*copy.width,y:y*copy.height})))
-      manual = !detected || !scanPage(frame,context,detected)
-    }
-    saveFrame(frame,manual)
-  }
-
-  function saveFrame(frame: HTMLCanvasElement, manual = false) {
-    setEncoding(true)
-    frame.toBlob(blob => {
-      setEncoding(false)
-      if (!blob || blob.size > 5 * 1024 * 1024) {
-        if (original.current && photo) restoreScan()
-        setError('Could not save the image within the 5 MB limit. Try taking it again.')
-        return
-      }
-      setAdjust(manual)
-      setPhoto({ file: new File([blob], filename, { type: 'image/jpeg' }), width: frame.width, height: frame.height })
-    }, 'image/jpeg', 0.9)
-  }
-
-  function usePhoto(asPdf = false) {
+  function confirmPhoto(asPdf = false) {
     function finish(image: File, width: number, height: number) {
       const file = asPdf ? passportPdf(image, width, height) : image
       if (file.size > 5 * 1024 * 1024) {
@@ -323,23 +434,24 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
   }}>
     <h2 id={title}>{subject}</h2>
     {outdated && <p role="status">A newer scanner is available. Save your form before refreshing this page.</p>}
-    {!ready && !error && <p role="status">Starting camera…</p>}
+    {!photo && cameraError && <p role="alert">{cameraError}</p>}
+    {!photo && !cameraError && !ready && !error && <p role="status">Starting camera…</p>}
     {error && <p role="alert">{error}</p>}
-    <video ref={video} autoPlay muted playsInline hidden={!!photo || (!ready && !!error)} onPlaying={() => setReady(true)} />
-    <div className="camera-photo-frame" hidden={!photo} style={photo && { maxWidth: `${adjust && original.current ? 52*original.current.width/original.current.height : (crop ? 45 : 62)*photo.width/photo.height}dvh` }}>
+    <video ref={video} autoPlay muted playsInline hidden={!!photo || !!cameraError} />
+    <div className="camera-photo-frame" hidden={!photo} style={photo && { maxWidth: `${adjust && original ? 52*original.width/original.height : (crop ? 45 : 62)*photo.width/photo.height}dvh` }}>
       <canvas ref={canvas} role="img" aria-label={`Captured ${subject.toLowerCase()}`} />
-      {adjust && original.current && <svg viewBox={`0 0 ${original.current.width} ${original.current.height}`}
+      {adjust && original && <svg viewBox={`0 0 ${original.width} ${original.height}`}
         style={{position:'absolute', inset:0, width:'100%', height:'100%', touchAction:'none'}}>
         <polygon points={points.map(p => p.x+','+p.y).join(' ')} fill="#00dbbb24" stroke="#00ffc8" strokeWidth={3} vectorEffect="non-scaling-stroke" />
-        {points.map((p,i) => <circle key={i} cx={p.x} cy={p.y} r={original.current!.width*.05}
+        {points.map((p,i) => <circle key={i} cx={p.x} cy={p.y} r={original!.width*.05}
           fill="#008c80" fillOpacity={0.8} stroke="white" strokeWidth={2} vectorEffect="non-scaling-stroke"
           onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
           onPointerMove={e => {
             if (!e.currentTarget.hasPointerCapture(e.pointerId) || encoding) return
             const box = e.currentTarget.ownerSVGElement!.getBoundingClientRect()
             const clamp = (v:number) => Math.min(1,Math.max(0,v))
-            const x = clamp((e.clientX-box.left)/box.width)*original.current!.width
-            const y = clamp((e.clientY-box.top)/box.height)*original.current!.height
+            const x = clamp((e.clientX-box.left)/box.width)*original!.width
+            const y = clamp((e.clientY-box.top)/box.height)*original!.height
             setPoints(prev => prev.map((pt,j) => j===i ? {x,y} : pt))
           }} />)}
       </svg>}
@@ -355,26 +467,34 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
           onChange={event => setCrop({ ...crop, [edge]: event.currentTarget.valueAsNumber })} />
       </label>)}
     </fieldset>}
-    {passport && <p role="status">{adjust ? 'Drag the four dots to the page corners, then tap Straighten.' : photo ? 'Check the image and choose a format' : auto ? (holding ? 'Hold still — capturing automatically…' : 'Show all four corners. Manual adjustment opens after 5 seconds.') : 'Tap Scan to start. Use Set corners to place the four dots yourself.'}</p>}
+    {passport && (photo || ready) && <p role="status">{adjust ? 'Drag the four dots to the page corners, then tap Straighten.' : photo ? 'Check the image and choose a format' : auto ? (holding ? 'Hold still — capturing automatically…' : 'Show all four corners. Manual adjustment opens after 5 seconds.') : 'Tap Scan to start. Use Set corners to place the four dots yourself.'}</p>}
     <div className="camera-actions">
       <button type="button" className="secondary" onClick={onClose}>Cancel</button>
       {adjust ? <>
-        <button type="button" className="secondary" disabled={encoding} onClick={() => { setAdjust(false); setPhoto(undefined); setError('') }}>Retake</button>
+        <button type="button" className="secondary" disabled={encoding} onClick={() => restartCamera(requestedFacingMode)}>Retake</button>
         <button type="button" className="primary" disabled={encoding} onClick={applyCorners}>Straighten</button>
       </> : photo ? <>
-        {original.current && !crop && <button type="button" className="secondary" disabled={encoding} onClick={restoreScan}>Adjust corners</button>}
+        {original && !crop && <button type="button" className="secondary" disabled={encoding} onClick={restoreScan}>Adjust corners</button>}
         {crop ? <button type="button" className="secondary" disabled={encoding} onClick={() => { setCrop(undefined); setError('') }}>
           Cancel crop
         </button> : <>
-          <button type="button" className="secondary" onClick={() => { setPhoto(undefined); setError('') }}>Retake</button>
+          <button type="button" className="secondary" onClick={() => restartCamera(requestedFacingMode)}>Retake</button>
           <button type="button" className="secondary" onClick={() => setCrop(emptyCrop)}>Crop</button>
         </>}
-        <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto()}>{passport ? 'JPEG' : crop ? 'Use cropped photo' : 'Use photo'}</button>
-        {passport && <button type="button" className="primary" disabled={encoding} onClick={() => usePhoto(true)}>
+        <button type="button" className="primary" disabled={encoding} onClick={() => confirmPhoto()}>{passport ? 'JPEG' : crop ? 'Use cropped photo' : 'Use photo'}</button>
+        {passport && <button type="button" className="primary" disabled={encoding} onClick={() => confirmPhoto(true)}>
           PDF
         </button>}
+      </> : cameraError ? <>
+        <button type="button" className="primary" disabled={encoding} onClick={() => restartCamera()}>Retry camera</button>
+        <input hidden type="file" accept="image/*" ref={photoInput} onChange={e => void importPhoto(e.currentTarget)} />
+        <button type="button" className="secondary" disabled={encoding} onClick={() => photoInput.current?.click()}>Choose photo</button>
+        {navigator.maxTouchPoints > 0 && <>
+          <input hidden type="file" accept="image/*" capture={preferredFacingMode} ref={nativeInput} onChange={e => void importPhoto(e.currentTarget)} />
+          <button type="button" className="secondary" disabled={encoding} onClick={() => nativeInput.current?.click()}>Use device camera</button>
+        </>}
       </> : <>
-        {(ready || (requestedFacingMode && error)) && <button type="button" className="secondary" disabled={encoding || settingTorch} onClick={switchCamera}>
+        {ready && <button type="button" className="secondary" disabled={encoding || settingTorch} onClick={() => restartCamera(currentFacingMode === 'user' ? 'environment' : 'user')}>
           {currentFacingMode === 'user' ? 'Switch to rear camera' : 'Switch to front camera'}
         </button>}
         {ready && torchSupported && <button type="button" className="secondary" aria-pressed={torchEnabled} disabled={encoding || settingTorch} onClick={toggleTorch}>
