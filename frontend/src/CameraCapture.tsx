@@ -1,6 +1,6 @@
 import { useEffectEvent, useEffect, useId, useRef, useState } from 'react'
 import './camera.css'
-import { scanPage, detectPage, type Point } from './scanPage'
+import { scanPage, detectPage, encodeScan, scanLongEdge, scanSize, type Point } from './scanPage'
 
 type CameraProps = {
   documentScan?: boolean
@@ -59,7 +59,7 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [encoding, setEncoding] = useState(false)
-  const [photo, setPhoto] = useState<{ file: File; width: number; height: number }>()
+  const [photo, setPhoto] = useState<{ width: number; height: number }>()
   const [crop, setCrop] = useState<typeof emptyCrop>()
   const [cameraAttempt, setCameraAttempt] = useState(0)
   const [requestedFacingMode, setRequestedFacingMode] = useState<CameraProps['facingMode']>()
@@ -72,6 +72,7 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
 
   const [auto, setAuto] = useState(false)
   const [holding, setHolding] = useState(false)
+  const [covered, setCovered] = useState(false)
   const [settingTorch, setSettingTorch] = useState(false)
 
   useEffect(() => {
@@ -110,8 +111,8 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
       }
       const choices: (MediaTrackConstraints | true)[] = [{
         facingMode: requestedFacingMode ? { exact: requestedFacingMode } : { ideal: preferredFacingMode },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
+        width: { ideal: passport ? scanLongEdge : 1920 },
+        height: { ideal: passport ? 2160 : 1080 },
       }, true]
       let lastError: unknown
       for (const video of choices) {
@@ -182,7 +183,7 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
       active = false
       release()
     }
-  }, [preferredFacingMode, requestedFacingMode, cameraAttempt, reviewing])
+  }, [preferredFacingMode, requestedFacingMode, cameraAttempt, reviewing, passport])
 
   const currentFacingMode = activeFacingMode ?? requestedFacingMode ?? preferredFacingMode
   function restartCamera(mode?: CameraProps['facingMode']) {
@@ -247,15 +248,20 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
 
   function applyCorners() {
     const frame = canvas.current!
-    if (!scanPage(frame,frame.getContext('2d')!,points)) {
-      setError('Move the handles to four separate corners in clockwise order.')
+    try {
+      if (!scanPage(frame,frame.getContext('2d')!,points)) {
+        setError('Check the four corners. If a finger covers the page, retake with your hand behind it.')
+        return
+      }
+    } catch {
+      setError('Unable to straighten this image. Try a smaller photo.')
       return
     }
     setError('')
-    saveFrame(frame)
+    reviewFrame(frame)
   }
 
-  function takePhoto(scan = false, forceManual = false) {
+  function takePhoto(forceManual = false) {
     setAuto(false)
     setError('')
     const source = video.current!
@@ -264,7 +270,11 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
       return
     }
 
-    drawPhoto(source, source.videoWidth, source.videoHeight, scan, forceManual)
+    try {
+      drawPhoto(source, source.videoWidth, source.videoHeight, forceManual)
+    } catch {
+      setError('Unable to process this photo. Close other tabs or try Choose photo.')
+    }
   }
 
   async function importPhoto(input: HTMLInputElement) {
@@ -279,7 +289,7 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
       image.src = url
       await image.decode()
       if (!dialog.current?.open) return
-      drawPhoto(image, image.naturalWidth, image.naturalHeight, passport, false)
+      drawPhoto(image, image.naturalWidth, image.naturalHeight, false)
     } catch {
       setEncoding(false)
       setError('Could not read the photo. Choose a JPEG or PNG image.')
@@ -288,7 +298,7 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
     }
   }
 
-  function drawPhoto(source: CanvasImageSource, width: number, height: number, scan: boolean, forceManual: boolean) {
+  function drawPhoto(source: CanvasImageSource, width: number, height: number, forceManual: boolean) {
     const frame = canvas.current!
     const context = frame.getContext('2d')
     if (!context) {
@@ -296,41 +306,42 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
       setError('Unable to process this image. Close other tabs and retry.')
       return
     }
-    const scale = Math.min(1, 2560 / Math.max(width, height))
+    const scale = passport
+      ? Math.min(1, 4096 / Math.max(width,height), Math.sqrt(12500000/(width*height)))
+      : Math.min(1, 2560 / Math.max(width,height))
     frame.width = Math.round(width * scale)
     frame.height = Math.round(height * scale)
+    context.imageSmoothingQuality = 'high'
     context.drawImage(source, 0, 0, frame.width, frame.height)
     setOriginal(null)
     let manual = false
-    if (scan) {
+    if (passport) {
       const copy = document.createElement('canvas')
       copy.width = frame.width
       copy.height = frame.height
-      copy.getContext('2d')!.drawImage(frame,0,0)
-      setOriginal(copy)
-      const detected = forceManual ? undefined : detectPage(frame)
-      setPoints(detected || [[.1,.1],[.9,.1],[.9,.9],[.1,.9]].map(([x,y]) => ({x:x*copy.width,y:y*copy.height})))
-      manual = !detected || !scanPage(frame,context,detected)
-    }
-    saveFrame(frame,manual)
-  }
-
-  function saveFrame(frame: HTMLCanvasElement, manual = false) {
-    setEncoding(true)
-    frame.toBlob(blob => {
-      setEncoding(false)
-      if (!blob || blob.size > 5 * 1024 * 1024) {
-        if (original && photo) restoreScan()
-        setError('Could not save the image within the 5 MB limit. Try taking it again.')
+      const buffer = copy.getContext('2d')
+      if (!buffer) {
+        setEncoding(false)
+        setError('Not enough memory to process the scan. Close other tabs and retry.')
         return
       }
-      setAdjust(manual)
-      setPhoto({ file: new File([blob], filename, { type: 'image/jpeg' }), width: frame.width, height: frame.height })
-    }, 'image/jpeg', 0.9)
+      buffer.drawImage(frame,0,0)
+      setOriginal(copy)
+      const detected = detectPage(frame, () => setError('An edge looks covered. Move your fingers behind the page and retake.'))
+      setPoints(detected || [[.1,.1],[.9,.1],[.9,.9],[.1,.9]].map(([x,y]) => ({x:x*copy.width,y:y*copy.height})))
+      manual = forceManual || !detected || !scanPage(frame,context,detected)
+    }
+    reviewFrame(frame,manual)
+  }
+
+  function reviewFrame(frame: HTMLCanvasElement, manual = false) {
+    setEncoding(false)
+    setAdjust(manual)
+    setPhoto({ width: frame.width, height: frame.height })
   }
 
   const captureStable = useEffectEvent((manual = false) => {
-    if (auto && ready && !photo && !encoding && !settingTorch) takePhoto(true, manual)
+    if (auto && ready && !photo && !encoding && !settingTorch) takePhoto(manual)
   })
 
   useEffect(() => {
@@ -365,7 +376,16 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
           anchor = undefined
         }
         context.drawImage(source,0,0,w,h)
-        const page = detectPage(sample)
+        let blocked = false
+        const page = detectPage(sample, () => { blocked = true })
+        setCovered(blocked)
+        if (blocked) {
+          frames = 0
+          count = 0
+          anchor = undefined
+          setHolding(false)
+          return
+        }
         const previous = anchor
         if (!page || !previous || page.some((p,i) => Math.hypot(p.x-previous[i].x,p.y-previous[i].y) > 6)) {
           anchor = page
@@ -385,49 +405,56 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
     return () => window.clearInterval(timer)
   }, [auto,ready,photo,encoding,settingTorch])
 
-  function confirmPhoto(asPdf = false) {
-    function finish(image: File, width: number, height: number) {
-      const file = asPdf ? passportPdf(image, width, height) : image
-      if (file.size > 5 * 1024 * 1024) {
-        setError('File exceeds 5 MB. Crop the scan or retake the photo.')
-        return
-      }
-      onCapture(file)
-      onClose()
+  function cropBounds(width: number, height: number) {
+    if (!crop || cropEdges.every(edge => crop[edge] === 0)) return
+    const left = Math.round(width * crop.left / 100)
+    const top = Math.round(height * crop.top / 100)
+    return {
+      left, top,
+      width: Math.max(1, Math.round(width * (100 - crop.right) / 100) - left),
+      height: Math.max(1, Math.round(height * (100 - crop.bottom) / 100) - top),
     }
-    if (!photo) return
-    if (!crop || cropEdges.every(edge => crop[edge] === 0)) {
-      finish(photo.file, photo.width, photo.height)
-      return
-    }
-
-    const frame = canvas.current!
-    const left = Math.round(frame.width * crop.left / 100)
-    const top = Math.round(frame.height * crop.top / 100)
-    const width = Math.max(1, Math.round(frame.width * (100 - crop.right) / 100) - left)
-    const height = Math.max(1, Math.round(frame.height * (100 - crop.bottom) / 100) - top)
-    const cropped = document.createElement('canvas')
-    cropped.width = width
-    cropped.height = height
-    const context = cropped.getContext('2d')
-    if (!context) {
-      setError('Could not crop the image. You can keep the original photo.')
-      return
-    }
-    context.drawImage(frame, left, top, width, height, 0, 0, width, height)
-    setEncoding(true)
-    setError('')
-    cropped.toBlob(blob => {
-      setEncoding(false)
-      if (!dialog.current?.open) return
-      if (!blob || blob.size > 5 * 1024 * 1024) {
-        setError('Could not save the cropped image. Adjust the crop or keep the original photo.')
-        return
-      }
-      finish(new File([blob], filename, { type: 'image/jpeg' }), width, height)
-    }, 'image/jpeg', 0.9)
   }
 
+  async function confirmPhoto(asPdf = false) {
+    if (!photo || adjust || encoding) return
+    const frame = canvas.current!
+    const bounds = cropBounds(frame.width,frame.height)
+    setEncoding(true)
+    setError('')
+    try {
+      let encoded
+      if (passport) {
+        encoded = await encodeScan(frame,bounds)
+      } else {
+        let output = frame
+        if (bounds) {
+          const { left,top,width,height } = bounds
+          output = document.createElement('canvas')
+          output.width = width
+          output.height = height
+          const ctx = output.getContext('2d')
+          if (!ctx) throw new Error('Crop unavailable')
+          ctx.drawImage(frame,left,top,width,height,0,0,width,height)
+        }
+        const blob = await new Promise<Blob|null>(resolve => output.toBlob(resolve,'image/jpeg',.9))
+        if (blob) encoded = {blob, width:output.width, height:output.height}
+      }
+      if (!dialog.current?.open) return
+      if (!encoded) throw new Error('Encoding failed')
+      const jpeg = new File([encoded.blob], filename, { type:'image/jpeg' })
+      const file = asPdf ? passportPdf(jpeg,encoded.width,encoded.height) : jpeg
+      if (file.size>5*1024*1024) throw new Error('File size limit')
+      onCapture(file)
+      onClose()
+    } catch {
+      setError('Could not save within the 5 MB limit. Try a clearer photo or adjust the crop.')
+    } finally {
+      setEncoding(false)
+    }
+  }
+
+  const output = photo && !adjust && passport ? scanSize(photo.width,photo.height) : undefined
   return <dialog className="camera-dialog" ref={dialog} aria-labelledby={title} onCancel={event => {
     event.preventDefault()
     onClose()
@@ -467,9 +494,20 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
           onChange={event => setCrop({ ...crop, [edge]: event.currentTarget.valueAsNumber })} />
       </label>)}
     </fieldset>}
-    {passport && (photo || ready) && <p role="status">{adjust ? 'Drag the four dots to the page corners, then tap Straighten.' : photo ? 'Check the image and choose a format' : auto ? (holding ? 'Hold still — capturing automatically…' : 'Show all four corners. Manual adjustment opens after 5 seconds.') : 'Tap Scan to start. Use Set corners to place the four dots yourself.'}</p>}
+    {passport && (photo || ready) && <p role="status">{
+      encoding ? 'Preparing scan…'
+      : adjust ? 'Place the dots on the four page corners, then tap Straighten. Retake if fingers cover the page.'
+      : output ? `${output.width} × ${output.height} px · ${photo && Math.max(photo.width,photo.height)<scanLongEdge ? 'Upscaled. ' : ''}Check all text before saving.`
+      : auto && covered ? 'An edge looks covered. Move your fingers behind the passport.'
+      : auto ? (holding ? 'Hold still — capturing automatically…' : 'Show all four corners. Manual adjustment opens after 5 seconds.')
+      : 'Hold the passport from behind or lay it flat. Tap Scan for automatic capture.'
+    }</p>}
     <div className="camera-actions">
       <button type="button" className="secondary" onClick={onClose}>Cancel</button>
+      {!photo && (cameraError || (passport && ready && !auto)) && <>
+        <input hidden type="file" accept="image/*" ref={photoInput} onChange={e => void importPhoto(e.currentTarget)} />
+        <button type="button" className="secondary" disabled={encoding || settingTorch} onClick={() => photoInput.current?.click()}>Choose photo</button>
+      </>}
       {adjust ? <>
         <button type="button" className="secondary" disabled={encoding} onClick={() => restartCamera(requestedFacingMode)}>Retake</button>
         <button type="button" className="primary" disabled={encoding} onClick={applyCorners}>Straighten</button>
@@ -478,8 +516,8 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
         {crop ? <button type="button" className="secondary" disabled={encoding} onClick={() => { setCrop(undefined); setError('') }}>
           Cancel crop
         </button> : <>
-          <button type="button" className="secondary" onClick={() => restartCamera(requestedFacingMode)}>Retake</button>
-          <button type="button" className="secondary" onClick={() => setCrop(emptyCrop)}>Crop</button>
+          <button type="button" className="secondary" disabled={encoding} onClick={() => restartCamera(requestedFacingMode)}>Retake</button>
+          <button type="button" className="secondary" disabled={encoding} onClick={() => setCrop(emptyCrop)}>Crop</button>
         </>}
         <button type="button" className="primary" disabled={encoding} onClick={() => confirmPhoto()}>{passport ? 'JPEG' : crop ? 'Use cropped photo' : 'Use photo'}</button>
         {passport && <button type="button" className="primary" disabled={encoding} onClick={() => confirmPhoto(true)}>
@@ -487,8 +525,6 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
         </button>}
       </> : cameraError ? <>
         <button type="button" className="primary" disabled={encoding} onClick={() => restartCamera()}>Retry camera</button>
-        <input hidden type="file" accept="image/*" ref={photoInput} onChange={e => void importPhoto(e.currentTarget)} />
-        <button type="button" className="secondary" disabled={encoding} onClick={() => photoInput.current?.click()}>Choose photo</button>
         {navigator.maxTouchPoints > 0 && <>
           <input hidden type="file" accept="image/*" capture={preferredFacingMode} ref={nativeInput} onChange={e => void importPhoto(e.currentTarget)} />
           <button type="button" className="secondary" disabled={encoding} onClick={() => nativeInput.current?.click()}>Use device camera</button>
@@ -503,8 +539,8 @@ function CameraDialog({ documentScan: passport = false, subject, filename, facin
         {passport ? <div role="group" aria-label="Passport capture" style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, width:'100%'}}>
           <button type="button" className="secondary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto()}>Take</button>
           <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => {
-            if (auto) takePhoto(true, true)
-            else { setHolding(false); setError(''); setAuto(true) }
+            if (auto) takePhoto(true)
+            else { setHolding(false); setCovered(false); setError(''); setAuto(true) }
           }}>{auto ? 'Set corners' : 'Scan'}</button>
         </div> : <button type="button" className="primary" disabled={!ready || encoding || settingTorch} onClick={() => takePhoto()}>Take photo</button>}
       </>}
