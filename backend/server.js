@@ -149,42 +149,7 @@ app.use((error, _, res, __) => {
   res.status(status).json({ message });
 });
 
-async function seedManagers() {
-  const defaults = [
-    {
-      fullName: 'Yasiin Mohamed',
-      email: process.env.HARGEISA_EMAIL || 'hargeisa.manager@cabiir.local',
-      username: process.env.HARGEISA_USERNAME || 'yasiin',
-      password: process.env.HARGEISA_PASSWORD || 'yasiin123',
-      branch: 'hargeisa'
-    },
-    {
-      fullName: 'Jidda Manager',
-      email: process.env.JIDDA_EMAIL || 'jidda.manager@cabiir.local',
-      username: process.env.JIDDA_USERNAME || 'jidda',
-      password: process.env.JIDDA_PASSWORD || 'jidda123',
-      branch: 'jidda'
-    }
-  ];
-  for (const manager of defaults) {
-    const [usernameOwner, emailOwner] = await Promise.all([
-      User.findOne({ username: manager.username }),
-      User.findOne({ email: manager.email })
-    ]);
-    if (usernameOwner && emailOwner && !usernameOwner._id.equals(emailOwner._id)) {
-      throw new Error(`The configured ${manager.branch} manager username and email belong to different accounts.`);
-    }
-    const existing = usernameOwner || emailOwner;
-    if (existing) {
-      if (existing.branch !== manager.branch) {
-        throw new Error(`The configured ${manager.branch} manager username or email belongs to another branch.`);
-      }
-      continue;
-    }
-    const { password, ...managerData } = manager;
-    await User.create({ ...managerData, passwordHash: await bcrypt.hash(password, 12) });
-  }
-}
+const seedManagers = require('./services/seedManagers');
 
 async function seedSuperadmin() {
   const password = process.env.SUPERADMIN_PASSWORD;
@@ -224,8 +189,10 @@ async function connectDatabase() {
     process.exit(1);
   }
   if (process.env.NODE_ENV === 'production' &&
-      (!process.env.HARGEISA_PASSWORD || !process.env.JIDDA_PASSWORD)) {
-    console.error('HARGEISA_PASSWORD and JIDDA_PASSWORD are required in production.');
+      (!process.env.HARGEISA_PASSWORD?.trim() || !process.env.JIDDA_PASSWORD?.trim() ||
+       process.env.HARGEISA_PASSWORD === process.env.JIDDA_PASSWORD ||
+       bcrypt.truncates(process.env.HARGEISA_PASSWORD) || bcrypt.truncates(process.env.JIDDA_PASSWORD))) {
+    console.error('HARGEISA_PASSWORD and JIDDA_PASSWORD must be distinct, nonblank and at most 72 bytes in production.');
     process.exit(1);
   }
   while (true) {
